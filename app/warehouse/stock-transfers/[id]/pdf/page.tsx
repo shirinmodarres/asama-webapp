@@ -20,6 +20,7 @@ export default function StockTransferPdfPage() {
   const [transfer, setTransfer] = useState<StockTransferRequest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [summaryOnly, setSummaryOnly] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -29,9 +30,11 @@ export default function StockTransferPdfPage() {
       try {
         const result = await getWarehouseStockTransfer(params.id);
         if (!isMounted) return;
+        const query = new URLSearchParams(window.location.search);
+        setSummaryOnly(query.get("summary") === "1");
         setTransfer(result);
         document.title = `حواله انتقال - ${result.destinationStockTitle || result.sourceStockTitle || "انبار"}`;
-        if (new URLSearchParams(window.location.search).get("print") === "1") {
+        if (query.get("print") === "1") {
           window.setTimeout(async () => {
             await waitForPrintableAssets();
             if (isMounted) window.print();
@@ -71,8 +74,9 @@ export default function StockTransferPdfPage() {
           headerFields={documentData.headerFields}
           informationSections={documentData.informationSections}
           summaryRows={documentData.summaryRows}
-          detailRows={documentData.detailRows}
-          noteFields={documentData.noteFields}
+          detailRows={summaryOnly ? [] : documentData.detailRows}
+          noteFields={summaryOnly ? [] : documentData.noteFields}
+          showSignatures={!summaryOnly}
           signatureLabels={["امضای انباردار مبدأ", "امضای انباردار مقصد"]}
         />
       )}
