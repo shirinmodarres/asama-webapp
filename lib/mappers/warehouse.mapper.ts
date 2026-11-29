@@ -286,6 +286,9 @@ export function mapWarehouseInboundReceiptDto(
       record.canEditProduct === undefined
         ? false
         : toBooleanValue(record.canEditProduct),
+    lockedUnitIds: Array.isArray(record.lockedUnitIds)
+      ? record.lockedUnitIds.map((id) => toStringValue(id))
+      : undefined,
     productEditDisabledReason: toNullableString(
       record.productEditDisabledReason,
     ),

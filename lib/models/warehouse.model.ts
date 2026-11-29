@@ -51,6 +51,7 @@ export interface WarehouseInboundReceipt {
   productObjectId: string;
   sepidarItemId: number | null;
   canEditProduct: boolean;
+  lockedUnitIds?: string[];
   productEditDisabledReason: string | null;
   stockObjectId: string | null;
   sepidarStockId: number | null;

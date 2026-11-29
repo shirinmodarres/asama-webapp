@@ -39,6 +39,7 @@ import { extractValidationFieldErrors } from "../../../import-helpers";
 interface EditableUnit {
   rowId: string;
   objectId?: string;
+  locked?: boolean;
   productObjectId: string;
   productIdentifier: string;
   serialNumber: string;
@@ -91,10 +92,13 @@ export default function WarehouseInboundReceiptEditPage() {
         setNotes(data.notes || "");
         setSupplierName(data.supplierName || "");
         setReceiptDate(toDateInputValue(data.receiptDate));
+        const lockedIds = new Set(data.lockedUnitIds);
         setUnits(
           data.units.map((unit, index) => ({
             rowId: `${unit.objectId || unit.productObjectId || "unit"}-${index}`,
             objectId: unit.objectId,
+            locked: lockedIds.has(unit.objectId) || Boolean(unit.exitSlipId) ||
+              !["available", "in_stock"].includes(String(unit.status)),
             productObjectId: unit.productObjectId || "",
             productIdentifier: unit.productIdentifier,
             serialNumber: unit.serialNumber,
@@ -115,17 +119,8 @@ export default function WarehouseInboundReceiptEditPage() {
     };
   }, [params.id]);
 
-  const isEditable = useMemo(
-    () =>
-      Boolean(
-        receipt?.units.every((unit) =>
-          ["available", "in_stock"].includes(String(unit.status)),
-        ),
-      ),
-    [receipt],
-  );
-
-  const productCanBeEdited = receipt?.canEditProduct === true;
+  const hasLockedUnits = units.some((unit) => unit.locked);
+  const productCanBeEdited = receipt?.canEditProduct === true && !hasLockedUnits;
   const groupedUnits = useMemo(() => groupEditableUnits(units), [units]);
 
   const selectedProduct = useMemo(
@@ -205,6 +200,25 @@ export default function WarehouseInboundReceiptEditPage() {
   );
 
   const columns: DataTableColumn<EditableUnit>[] = [
+    ...(hasLockedUnits ? [{
+      key: "productObjectId" as const,
+      header: "کالا",
+      render: (row: EditableUnit) => row.locked ? (
+        products.find((product) => product.objectId === row.productObjectId)?.name ||
+        row.productObjectId
+      ) : (
+        <SearchableSelect
+          value={row.productObjectId}
+          options={productOptions}
+          onValueChange={(productObjectId) => updateUnit(row.rowId, { productObjectId })}
+          placeholder="انتخاب کالا"
+          searchPlaceholder="جستجو در کالاها"
+          emptyMessage="کالایی پیدا نشد"
+          normalizeSearch
+          highlightMatches
+        />
+      ),
+    }] : []),
     {
       key: "productIdentifier",
       header: "شناسه محصول",
@@ -212,7 +226,7 @@ export default function WarehouseInboundReceiptEditPage() {
         <div data-unit-row-id={row.rowId} data-edit-field="productIdentifier">
           <Input
             value={row.productIdentifier}
-            disabled={!isEditable}
+            disabled={row.locked}
             onChange={(event) =>
               updateUnit(row.rowId, { productIdentifier: event.target.value })
             }
@@ -229,7 +243,7 @@ export default function WarehouseInboundReceiptEditPage() {
         <div data-unit-row-id={row.rowId} data-edit-field="serialNumber">
           <Input
             value={row.serialNumber}
-            disabled={!isEditable}
+            disabled={row.locked}
             onChange={(event) =>
               updateUnit(row.rowId, { serialNumber: event.target.value })
             }
@@ -246,7 +260,7 @@ export default function WarehouseInboundReceiptEditPage() {
         <div data-unit-row-id={row.rowId} data-edit-field="trackingCode">
           <Input
             value={row.trackingCode}
-            disabled={!isEditable}
+            disabled={row.locked}
             onChange={(event) =>
               updateUnit(row.rowId, { trackingCode: event.target.value })
             }
@@ -264,7 +278,7 @@ export default function WarehouseInboundReceiptEditPage() {
           <Input
             inputMode="numeric"
             value={row.quantity}
-            disabled={!isEditable}
+            disabled={row.locked}
             onChange={(event) =>
               updateUnit(row.rowId, { quantity: event.target.value })
             }
@@ -277,13 +291,14 @@ export default function WarehouseInboundReceiptEditPage() {
     {
       key: "actions",
       header: "عملیات",
-      render: (row) => (
+      render: (row) => row.locked ? (
+        <span className="text-sm text-[#8A5A12]">قفل‌شده</span>
+      ) : (
         <Button
           type="button"
           size="icon"
           variant="outline"
           aria-label="حذف"
-          disabled={!isEditable}
           onClick={() =>
             setUnits((current) =>
               current.filter((unit) => unit.rowId !== row.rowId),
@@ -299,7 +314,7 @@ export default function WarehouseInboundReceiptEditPage() {
   function updateUnit(rowId: string, patch: Partial<EditableUnit>) {
     setUnits((current) =>
       current.map((unit) =>
-        unit.rowId === rowId ? { ...unit, ...patch } : unit,
+        unit.rowId === rowId && !unit.locked ? { ...unit, ...patch } : unit,
       ),
     );
   }
@@ -318,12 +333,14 @@ export default function WarehouseInboundReceiptEditPage() {
     const quantity = toNumber(unit.quantity);
     const identifierRequired = isProductIdentifierRequired(selectedProduct);
     if (
+      !unit.productObjectId ||
       (identifierRequired && !unit.productIdentifier) ||
       !unit.serialNumber ||
       !unit.trackingCode ||
       quantity <= 0
     ) {
       setFieldErrors({
+        selectedProductId: unit.productObjectId ? "" : "لطفاً یک کالا انتخاب کنید.",
         newProductIdentifier: !identifierRequired || unit.productIdentifier
           ? ""
           : "این فیلد الزامی است.",
@@ -351,7 +368,7 @@ export default function WarehouseInboundReceiptEditPage() {
   };
 
   const handleSubmit = async () => {
-    if (!receipt || !isEditable) return;
+    if (!receipt || isSubmitting) return;
     setError("");
     setMessage("");
     setFieldErrors({});
@@ -374,9 +391,10 @@ export default function WarehouseInboundReceiptEditPage() {
       quantity: toNumber(unit.quantity),
     }));
 
+    const editableUnits = normalizedUnits.filter((_, index) => !units[index].locked);
     if (
       normalizedUnits.length === 0 ||
-      normalizedUnits.some(
+      editableUnits.some(
         (unit) => {
           const product = products.find(
             (item) => item.objectId === unit.productObjectId,
@@ -399,7 +417,7 @@ export default function WarehouseInboundReceiptEditPage() {
 
     const serials = new Set<string>();
     const trackingCodes = new Set<string>();
-    for (const unit of normalizedUnits) {
+    for (const unit of editableUnits) {
       if (serials.has(unit.serialNumber)) {
         setError("سریال کالا قبلاً ثبت شده است.");
         return;
@@ -501,23 +519,23 @@ export default function WarehouseInboundReceiptEditPage() {
               <InfoItem label="انبار" value={receipt.stockTitle || "-"} />
               <InfoItem label="تعداد فعلی" value={formatFaNumber(totalQuantity)} />
             </dl>
-            {!isEditable ? (
+            {hasLockedUnits ? (
               <div className="mt-4 rounded-xl border border-[#F7D7A8] bg-[#FFF8ED] px-4 py-3 text-sm leading-7 text-[#8A5A12]">
-                این رسید به دلیل خروج کالا قابل ویرایش نیست. برخی کالاهای این رسید از وضعیت موجود در انبار خارج شده‌اند.
+                ردیف‌های قفل‌شده از موجودی آزاد انبار خارج شده‌اند. می‌توانید بقیه ردیف‌ها و مشخصات رسید را ویرایش کنید.
               </div>
             ) : null}
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               <label className="grid gap-2 text-sm font-medium text-[#334155] md:col-span-2">
-                <span>کالا</span>
+                <span>{productCanBeEdited && groupedUnits.length === 1 ? "کالا" : "کالای ردیف جدید"}</span>
                 {groupedUnits.length > 1 ? (
                   <div className="rounded-xl border border-[#D1D5DB] bg-[#F8FAFC] px-4 py-3 text-sm leading-7 text-[#334155]">
                     این رسید چندکالاست. ردیف‌ها زیر کالای مربوط به خودشان نمایش داده می‌شوند.
                   </div>
-                ) : (
+                ) : productCanBeEdited ? (
                   <div className="rounded-xl border border-[#F7D7A8] bg-[#FFF8ED] px-4 py-3 text-sm leading-7 text-[#8A5A12]">
                     تغییر کالا روی تمام واحدهای این رسید اعمال می‌شود.
                   </div>
-                )}
+                ) : null}
                 <div className="relative">
                   <PackageSearch className="pointer-events-none absolute top-1/2 right-3.5 z-10 size-4 -translate-y-1/2 text-[#6CAE75]" />
                   <SearchableSelect
@@ -541,7 +559,6 @@ export default function WarehouseInboundReceiptEditPage() {
                     placeholder="انتخاب کالا"
                     searchPlaceholder="جستجو در کالاها"
                     emptyMessage="کالایی پیدا نشد"
-                    disabled={!productCanBeEdited}
                     triggerClassName="pr-10"
                     invalid={Boolean(fieldErrors.selectedProductId)}
                     normalizeSearch
@@ -549,17 +566,11 @@ export default function WarehouseInboundReceiptEditPage() {
                   />
                 </div>
                 <FieldError message={fieldErrors.selectedProductId} />
-                {!productCanBeEdited && receipt.productEditDisabledReason ? (
-                  <p className="text-xs leading-6 text-[#B45309]">
-                    {receipt.productEditDisabledReason}
-                  </p>
-                ) : null}
               </label>
               <label className="grid gap-2 text-sm font-medium text-[#334155]">
                 <span>تأمین‌کننده</span>
                 <Input
                   value={supplierName}
-                  disabled={!isEditable}
                   onChange={(event) => setSupplierName(event.target.value)}
                   placeholder="نام تأمین‌کننده"
                 />
@@ -569,7 +580,6 @@ export default function WarehouseInboundReceiptEditPage() {
                 <Input
                   type="date"
                   value={receiptDate}
-                  disabled={!isEditable}
                   onChange={(event) => setReceiptDate(event.target.value)}
                 />
               </label>
@@ -577,7 +587,6 @@ export default function WarehouseInboundReceiptEditPage() {
                 <span>توضیحات</span>
                 <Textarea
                   value={notes}
-                  disabled={!isEditable}
                   onChange={(event) => setNotes(event.target.value)}
                 />
               </label>
@@ -592,7 +601,6 @@ export default function WarehouseInboundReceiptEditPage() {
               <div>
                 <Input
                   value={newProductIdentifier}
-                  disabled={!isEditable}
                   onChange={(event) => {
                     setNewProductIdentifier(event.target.value);
                     setFieldErrors((current) => ({
@@ -608,7 +616,6 @@ export default function WarehouseInboundReceiptEditPage() {
               <div>
                 <Input
                   value={newSerialNumber}
-                  disabled={!isEditable}
                   onChange={(event) => {
                     setNewSerialNumber(event.target.value);
                     setFieldErrors((current) => ({
@@ -624,7 +631,6 @@ export default function WarehouseInboundReceiptEditPage() {
               <div>
                 <Input
                   value={newTrackingCode}
-                  disabled={!isEditable}
                   onChange={(event) => {
                     setNewTrackingCode(event.target.value);
                     setFieldErrors((current) => ({
@@ -644,7 +650,6 @@ export default function WarehouseInboundReceiptEditPage() {
                 <Input
                   inputMode="numeric"
                   value={newQuantity}
-                  disabled={!isEditable}
                   onChange={(event) => {
                     setNewQuantity(event.target.value);
                     setFieldErrors((current) => ({
@@ -665,7 +670,6 @@ export default function WarehouseInboundReceiptEditPage() {
               type="button"
               className="mt-4"
               onClick={addUnit}
-              disabled={!isEditable}
             >
               افزودن ردیف
             </Button>
@@ -699,7 +703,7 @@ export default function WarehouseInboundReceiptEditPage() {
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting || !isEditable}
+            disabled={isSubmitting}
           >
             {isSubmitting ? "در حال ذخیره..." : "ذخیره تغییرات"}
           </Button>
