@@ -287,6 +287,41 @@ export async function createInboundReceipt(
   return mapWarehouseInboundReceiptDto(data);
 }
 
+export interface InboundImportJob {
+  id: string;
+  status: "queued" | "running" | "completed";
+  total: number;
+  processed: number;
+  succeeded: number;
+  failed: number;
+  retryable: number;
+  issues: Array<{ rowNumber: number; reason: string }>;
+  receipts: Array<{ id: string; code: string }>;
+}
+
+export function startInboundImport(payload: {
+  stockObjectId: string;
+  supplierName: string;
+  notes: string;
+  rows: Array<{
+    rowNumber: number;
+    productObjectId: string;
+    productIdentifier: string;
+    serialNumber: string;
+    trackingCode: string;
+  }>;
+}) {
+  return httpClient.post<InboundImportJob>("/api/warehouse/inbound-imports", payload);
+}
+
+export function getInboundImport(id: string) {
+  return httpClient.get<InboundImportJob>(`/api/warehouse/inbound-imports/${id}`);
+}
+
+export function retryInboundImport(id: string) {
+  return httpClient.post<InboundImportJob>(`/api/warehouse/inbound-imports/${id}/retry`, {});
+}
+
 export async function validateInboundReceipt(
   payload: CreateInboundReceiptPayload,
 ): Promise<{

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   FileSpreadsheet,
   Plus,
@@ -27,7 +28,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
-import { getErrorMessage } from "@/lib/api/api-error";
+import { ApiError, getErrorMessage } from "@/lib/api/api-error";
 import { isProductIdentifierRequired } from "@/lib/domain/product-identifier";
 import { formatDateTime, formatNumber } from "@/lib/expert/utils";
 import type { Product } from "@/lib/models/product.model";
@@ -37,7 +38,10 @@ import { listProducts } from "@/lib/services/product.service";
 import { listStocks } from "@/lib/services/stock.service";
 import {
   createInboundReceipt,
-  validateInboundReceipt,
+  getInboundImport,
+  retryInboundImport,
+  startInboundImport,
+  type InboundImportJob,
 } from "@/lib/services/warehouse.service";
 import { formatFaDigits, normalizeDigits } from "@/lib/utils/number-format";
 import {
@@ -75,6 +79,15 @@ interface MultiImportPreview {
   invalidRows: Array<{ rowNumber: number; reason: string }>;
 }
 
+function hasImportedRows(groups: ReceiptGroupDraft[]) {
+  return groups.some((group) => group.units.some((unit) => unit.rowId.startsWith("excel-")));
+}
+
+function inboundImportStorageKey() {
+  const user = getStoredCurrentUser();
+  return user ? `asama.inbound.import.${user.objectId}` : null;
+}
+
 type InboundFieldErrorState = Record<
   string,
   Partial<
@@ -92,6 +105,10 @@ export default function WarehouseInboundPage() {
   const [selectedStockId, setSelectedStockId] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [importJob, setImportJob] = useState<InboundImportJob | null>(null);
+  const [importJobId, setImportJobId] = useState<string | null>(null);
+  const [importJobError, setImportJobError] = useState("");
+  const importRunning = importJobId !== null && importJob?.status !== "completed";
   const [isImporting, setIsImporting] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -151,7 +168,11 @@ export default function WarehouseInboundPage() {
       } catch (loadError) {
         if (isMounted) setError(getErrorMessage(loadError));
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted) {
+          const key = inboundImportStorageKey();
+          if (key) setImportJobId(window.localStorage.getItem(key));
+          setIsLoading(false);
+        }
       }
     }
     load();
@@ -168,6 +189,37 @@ export default function WarehouseInboundPage() {
     }
     writeInboundReceiptDraft({ groups, selectedStockId, notes, supplierName });
   }, [groups, notes, selectedStockId, supplierName]);
+
+  useEffect(() => {
+    if (!importJobId || !importRunning) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh(jobId: string) {
+      try {
+        const job = await getInboundImport(jobId);
+        if (!active) return;
+        setImportJob(job);
+        setImportJobError("");
+        if (job.status === "completed") return;
+      } catch (loadError) {
+        if (!active) return;
+        setImportJobError(getErrorMessage(loadError));
+        if (loadError instanceof ApiError && loadError.code === "INBOUND_IMPORT_NOT_FOUND") {
+          const key = inboundImportStorageKey();
+          if (key) window.localStorage.removeItem(key);
+          setImportJobId(null);
+          setError(getErrorMessage(loadError));
+          return;
+        }
+      }
+      timer = setTimeout(() => void refresh(jobId), 1500);
+    }
+    void refresh(importJobId);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [importJobId, importRunning]);
 
   const productOptions = useMemo(
     () =>
@@ -344,7 +396,7 @@ export default function WarehouseInboundPage() {
       const normalized = importedRows
         .filter((row) => !isEmptyImportRow(row))
         .map((row, index) => ({
-          rowId: `${rowId}-${Date.now()}-${index}`,
+          rowId: `excel-${row.excelRowNumber}-${rowId}-${index}`,
           productIdentifier: normalizeDigits(row.productIdentifier.trim()),
           serialNumber: normalizeDigits(row.serialNumber.trim()),
           trackingCode: normalizeDigits(row.trackingCode.trim()),
@@ -464,7 +516,7 @@ export default function WarehouseInboundPage() {
           units: [],
         };
         current.units.push({
-          rowId: `excel-${entry.row.excelRowNumber}-${index}`,
+          rowId: `excel-${entry.row.excelRowNumber}-${Date.now()}-${index}`,
           productIdentifier: entry.productIdentifier,
           serialNumber: entry.serialNumber,
           trackingCode: entry.trackingCode,
@@ -472,36 +524,6 @@ export default function WarehouseInboundPage() {
         groupsByProduct.set(entry.product.objectId, current);
       });
       const importedGroups = [...groupsByProduct.values()];
-      if (!invalidRows.length && importedGroups.length) {
-        try {
-          const validation = await validateInboundReceipt({
-            stockObjectId: selectedStockId,
-            items: importedGroups.map((group) => ({
-              productObjectId: group.productObjectId,
-              units: group.units.map((unit) => ({
-                ...unit,
-                productObjectId: group.productObjectId,
-              })),
-            })),
-          });
-          if (!validation.valid) throw new Error("بررسی فایل انجام نشد.");
-        } catch (validationError) {
-          const fieldErrors =
-            extractInboundValidationFieldErrors(validationError);
-          fieldErrors.forEach((fieldError) => {
-            const sourceRow = importedGroups
-              .flatMap((group) => group.units)
-              [fieldError.rowIndex]?.rowId.match(/^excel-(\d+)-/)?.[1];
-            invalidRows.push({
-              rowNumber: sourceRow
-                ? Number(sourceRow)
-                : fieldError.rowIndex + 1,
-              reason: fieldError.message,
-            });
-          });
-          if (!fieldErrors.length) throw validationError;
-        }
-      }
       setMultiImportPreview({
         groups: importedGroups,
         totalRows: rows.length,
@@ -538,7 +560,7 @@ export default function WarehouseInboundPage() {
 
   const canSubmit =
     groups.length > 0 &&
-    groups.every((group) => validateGroup(group).length === 0);
+    (hasImportedRows(groups) || groups.every((group) => validateGroup(group).length === 0));
 
   const submitReceipt = async (receiptGroups: ReceiptGroupDraft[] = groups) => {
     setError("");
@@ -552,6 +574,42 @@ export default function WarehouseInboundPage() {
     }
     if (!receiptGroups.length) {
       setError("حداقل یک کالا برای ثبت ورود اضافه کنید.");
+      return;
+    }
+
+    if (hasImportedRows(receiptGroups)) {
+      if (importRunning) return;
+      setIsSubmitting(true);
+      try {
+        const rows = receiptGroups.flatMap((group) => group.units.map((unit) => ({
+          productObjectId: group.productObjectId,
+          productIdentifier: unit.productIdentifier,
+          serialNumber: unit.serialNumber,
+          trackingCode: unit.trackingCode,
+          rowNumber: Number(unit.rowId.match(/^excel-(\d+)-/)?.[1]) || 0,
+        })));
+        const job = await startInboundImport({
+          stockObjectId: selectedStockId,
+          rows,
+          notes: notes.trim(),
+          supplierName: supplierName.trim(),
+        });
+        setImportJobId(job.id);
+        setImportJob(job);
+        setImportJobError("");
+        const key = inboundImportStorageKey();
+        if (key) window.localStorage.setItem(key, job.id);
+        window.localStorage.removeItem(INBOUND_RECEIPT_DRAFT_KEY);
+        skipNextDraftSaveRef.current = true;
+        setGroups([]);
+        setDraftMessage("");
+        setNotes("");
+        setSupplierName("");
+      } catch (submitError) {
+        setError(getErrorMessage(submitError));
+      } finally {
+        setIsSubmitting(false);
+      }
       return;
     }
 
@@ -625,6 +683,19 @@ export default function WarehouseInboundPage() {
     }
   };
 
+  const retryImport = async () => {
+    if (!importJob || isSubmitting) return;
+    setIsSubmitting(true);
+    setImportJobError("");
+    try {
+      setImportJob(await retryInboundImport(importJob.id));
+    } catch (retryError) {
+      setImportJobError(getErrorMessage(retryError));
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const saveDraft = () => {
     const savedAt = writeInboundReceiptDraft({
       groups,
@@ -688,6 +759,58 @@ export default function WarehouseInboundPage() {
                 </p>
               </div>
             </div>
+            {importJobId ? (
+              <div className="mt-4 space-y-3 rounded-xl border border-[#D7E4EF] bg-[#F8FBFD] p-4" aria-live="polite">
+                <h2 className="font-semibold text-[#102034]">پیشرفت ورود گروهی</h2>
+                {importJob ? (
+                  <>
+                    <p className="text-sm text-[#475569]">
+                      {importJob.status === "queued" ? "در صف پردازش" :
+                        importJob.status === "running" ? "در حال پردازش" : "پردازش پایان یافت"}
+                    </p>
+                    <progress className="w-full" aria-label="پیشرفت ورود گروهی" value={importJob.processed} max={importJob.total} />
+                    <p className="text-sm text-[#334155]">
+                      {formatNumber(importJob.processed)} از {formatNumber(importJob.total)} ردیف پردازش شد
+                      {" · "}{formatNumber(importJob.succeeded)} موفق
+                      {" · "}{formatNumber(importJob.failed)} ناموفق
+                    </p>
+                    {importJob.receipts.length ? (
+                      <details className="text-sm">
+                        <summary className="cursor-pointer">رسیدهای ثبت‌شده ({formatNumber(importJob.receipts.length)})</summary>
+                        <ul className="mt-2 flex flex-wrap gap-3">
+                          {importJob.receipts.map((receipt) => (
+                            <li key={receipt.id}>
+                              <Link className="underline" href={`/warehouse/inbound/receipts/${receipt.id}`}>
+                                {formatFaDigits(receipt.code)}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    ) : null}
+                    {importJob.issues.length ? (
+                      <details className="text-sm">
+                        <summary className="cursor-pointer">خطاهای ردیف‌ها</summary>
+                        <ul className="mt-2 max-h-40 overflow-auto">
+                          {importJob.issues.map((issue, index) => (
+                            <li key={index}>ردیف {formatNumber(issue.rowNumber)}: {issue.reason}</li>
+                          ))}
+                        </ul>
+                        <Button type="button" variant="outline" className="mt-2" onClick={() => downloadMultiImportReport(importJob.issues)}>
+                          دانلود گزارش خطا
+                        </Button>
+                      </details>
+                    ) : null}
+                    {importJob.status === "completed" && importJob.retryable > 0 ? (
+                      <Button type="button" disabled={isSubmitting} onClick={() => void retryImport()}>
+                        تلاش مجدد برای {formatNumber(importJob.retryable)} ردیف
+                      </Button>
+                    ) : null}
+                  </>
+                ) : <p className="text-sm">در حال دریافت وضعیت ورود گروهی…</p>}
+                {importJobError ? <InlineErrorMessage message={importJobError} /> : null}
+              </div>
+            ) : null}
             <div className="mt-4 space-y-3 rounded-xl border border-[#D7E4EF] bg-[#F8FBFD] p-4">
               <div>
                 <h2 className="font-semibold text-[#102034]">
@@ -1048,7 +1171,7 @@ export default function WarehouseInboundPage() {
             <Button
               type="button"
               onClick={() => void submitReceipt()}
-              disabled={isSubmitting || !canSubmit}
+              disabled={isSubmitting || !canSubmit || (importRunning && hasImportedRows(groups))}
             >
               {isSubmitting ? "در حال ثبت..." : "ثبت ورود کالا"}
             </Button>
@@ -1101,10 +1224,10 @@ export default function WarehouseInboundPage() {
                 value={formatNumber(multiImportPreview?.groups.length || 0)}
               />
               <InfoItem
-                label="خطاها"
-                value={formatNumber(
-                  multiImportPreview?.invalidRows.length || 0,
-                )}
+                label="ردیف نامعتبر"
+                value={formatNumber(new Set(
+                  multiImportPreview?.invalidRows.map((row) => row.rowNumber),
+                ).size)}
               />
             </div>
             {multiImportPreview?.groups.map((group) => {
@@ -1151,7 +1274,8 @@ export default function WarehouseInboundPage() {
               >
                 دانلود گزارش خطا
               </Button>
-            ) : (
+            ) : null}
+            {multiImportPreview?.groups.length ? (
               <Button
                 type="button"
                 disabled={isSubmitting}
@@ -1182,13 +1306,13 @@ export default function WarehouseInboundPage() {
                   });
                   setMultiImportPreview(null);
                   setMessage(
-                    "ردیف‌های فایل به فرم اضافه شدند. برای ثبت رسید، دکمه ثبت ورود را بزنید.",
+                    `ردیف‌های معتبر فایل به فرم اضافه شدند. ${multiImportPreview.invalidRows.length ? `${formatNumber(new Set(multiImportPreview.invalidRows.map((row) => row.rowNumber)).size)} ردیف نامعتبر کنار گذاشته شد. ` : ""}برای شروع پردازش، «ثبت ورود کالا» را بزنید.`,
                   );
                 }}
               >
-                افزودن به فرم
+                افزودن ردیف‌های معتبر به فرم
               </Button>
-            )}
+            ) : null}
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
