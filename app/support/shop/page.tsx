@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StorefrontCustomers } from "@/components/shop/storefront-customers";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { SectionHeader } from "@/components/shared/section-header";
 import { Card } from "@/components/ui/card";
@@ -55,6 +56,7 @@ export default function SupportShopPage() {
           </Card>
         ))}
       </section>
+      <StorefrontCustomers />
     </DashboardLayout>
   );
 }
