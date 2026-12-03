@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 const shopSections = [
+  { title: "مدیریت صفحه اصلی", description: "تنظیم بنرها و بخش‌های صفحه اصلی", href: "/support/shop/homepage" },
   {
     title: "محصولات سایت",
     description: "مدیریت محصولات قابل نمایش در فروشگاه عمومی",

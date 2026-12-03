@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { PlusCircle, Trash2 } from "lucide-react";
+import { ShopImageUpload } from "@/components/shop/shop-image-upload";
 import { FieldError } from "@/components/shared/field-error";
 import { InlineErrorMessage } from "@/components/shared/inline-error-message";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,8 @@ export function MagazinePostForm({
   const [slugEdited, setSlugEdited] = useState(Boolean(post?.slug));
   const [excerpt, setExcerpt] = useState(post?.excerpt ?? "");
   const [content, setContent] = useState(post?.content ?? "");
+  const [uploads, setUploads] = useState(0);
+  const onUploadingChange = (active: boolean) => setUploads((count) => count + (active ? 1 : -1));
   const [coverImage, setCoverImage] = useState(post?.coverImage ?? "");
   const [category, setCategory] = useState(post?.category ?? "");
   const [tagsText, setTagsText] = useState((post?.tags ?? []).join(", "));
@@ -236,14 +239,7 @@ export function MagazinePostForm({
             className="min-h-28"
           />
         </Field>
-        <Field label="تصویر کاور">
-          <Input
-            dir="ltr"
-            value={coverImage}
-            onChange={(event) => setCoverImage(event.target.value)}
-            placeholder="URL تصویر"
-          />
-        </Field>
+        <ShopImageUpload mediaType="magazine" slug={normalizeSlug(slug || title)} label="تصویر کاور" value={coverImage} onChange={setCoverImage} onUploadingChange={onUploadingChange} />
         <Field label="دسته‌بندی مقاله">
           <Input
             value={category}
@@ -470,13 +466,7 @@ export function MagazinePostForm({
               onChange={(event) => setCanonicalUrl(event.target.value)}
             />
           </Field>
-          <Field label="ogImage">
-            <Input
-              dir="ltr"
-              value={ogImage}
-              onChange={(event) => setOgImage(event.target.value)}
-            />
-          </Field>
+          <ShopImageUpload mediaType="magazine" slug={normalizeSlug(slug || title)} label="تصویر شبکه‌های اجتماعی" value={ogImage} onChange={setOgImage} onUploadingChange={onUploadingChange} />
           <label className="flex items-center gap-3 text-sm font-medium text-[#334155]">
             <input
               type="checkbox"
@@ -490,13 +480,13 @@ export function MagazinePostForm({
       </section>
 
       <div className="mt-6 flex min-w-0 flex-wrap gap-3">
-        <Button type="button" disabled={isSubmitting} onClick={() => submit(status)}>
+        <Button type="button" disabled={isSubmitting || uploads > 0} onClick={() => submit(status)}>
           {isSubmitting ? "در حال ذخیره..." : submitLabel}
         </Button>
         <Button
           type="button"
           variant="outline"
-          disabled={isSubmitting}
+          disabled={isSubmitting || uploads > 0}
           onClick={() => submit("draft")}
         >
           ذخیره پیش‌نویس
@@ -504,7 +494,7 @@ export function MagazinePostForm({
         <Button
           type="button"
           variant="outline"
-          disabled={isSubmitting}
+          disabled={isSubmitting || uploads > 0}
           onClick={() => submit("published")}
         >
           انتشار

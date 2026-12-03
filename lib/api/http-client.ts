@@ -7,6 +7,10 @@ const API_BASE_URL = configuredApiBaseUrl
   ? configuredApiBaseUrl.replace(/\/$/, "")
   : "http://localhost:4000";
 
+export function resolveApiUrl(path: string) {
+  return path.startsWith("/api/shop/media/") ? `${API_BASE_URL}${path}` : path;
+}
+
 type HttpMethod = "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
 
 type ApiResponse<T> =
@@ -33,6 +37,7 @@ interface RequestOptions {
   method?: HttpMethod;
   body?: unknown;
   signal?: AbortSignal;
+  binary?: boolean;
 }
 
 export async function httpRequest<T>(
@@ -45,7 +50,7 @@ export async function httpRequest<T>(
   };
 
   if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
+    headers["Content-Type"] = options.binary && options.body instanceof File ? options.body.type : "application/json";
   }
 
   if (typeof window !== "undefined") {
@@ -61,7 +66,7 @@ export async function httpRequest<T>(
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.body === undefined ? undefined : options.binary ? options.body as File : JSON.stringify(options.body),
       cache: "no-store",
       signal: options.signal,
     });
@@ -100,6 +105,7 @@ export async function httpRequest<T>(
 export const httpClient = {
   get: <T>(path: string, options?: Pick<RequestOptions, "signal">) =>
     httpRequest<T>(path, options),
+  upload: <T>(path: string, file: File) => httpRequest<T>(path, { method: "POST", body: file, binary: true }),
   post: <T>(path: string, body?: unknown) =>
     httpRequest<T>(path, { method: "POST", body }),
   patch: <T>(path: string, body?: unknown) =>
