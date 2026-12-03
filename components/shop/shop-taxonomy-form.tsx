@@ -98,7 +98,7 @@ export function ShopTaxonomyForm({
         <Field label="اسلاگ" error={errors.slug}>
           <Input dir="ltr" value={slug} onChange={(event) => setSlug(event.target.value)} />
         </Field>
-        <ShopImageUpload label={kind === "brand" ? "لوگو" : "آیکون دسته‌بندی"} value={media} onChange={setMedia} allowSvg svgOnly={kind === "category"} onUploadingChange={setUploading} />
+        <ShopImageUpload mediaType={kind === "brand" ? "brands" : "categories"} slug={normalizeSlug(slug || title)} label={kind === "brand" ? "لوگو" : "آیکون دسته‌بندی"} value={media} onChange={setMedia} allowSvg svgOnly={kind === "category"} onUploadingChange={setUploading} />
         <Field label="ترتیب نمایش" error={errors.sortOrder}>
           <Input
             inputMode="numeric"

@@ -239,7 +239,7 @@ export function MagazinePostForm({
             className="min-h-28"
           />
         </Field>
-        <ShopImageUpload label="تصویر کاور" value={coverImage} onChange={setCoverImage} onUploadingChange={onUploadingChange} />
+        <ShopImageUpload mediaType="magazine" slug={normalizeSlug(slug || title)} label="تصویر کاور" value={coverImage} onChange={setCoverImage} onUploadingChange={onUploadingChange} />
         <Field label="دسته‌بندی مقاله">
           <Input
             value={category}
@@ -466,7 +466,7 @@ export function MagazinePostForm({
               onChange={(event) => setCanonicalUrl(event.target.value)}
             />
           </Field>
-          <ShopImageUpload label="تصویر شبکه‌های اجتماعی" value={ogImage} onChange={setOgImage} onUploadingChange={onUploadingChange} />
+          <ShopImageUpload mediaType="magazine" slug={normalizeSlug(slug || title)} label="تصویر شبکه‌های اجتماعی" value={ogImage} onChange={setOgImage} onUploadingChange={onUploadingChange} />
           <label className="flex items-center gap-3 text-sm font-medium text-[#334155]">
             <input
               type="checkbox"
