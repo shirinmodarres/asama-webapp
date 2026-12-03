@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ShopImageUpload } from "@/components/shop/shop-image-upload";
 import { FieldError } from "@/components/shared/field-error";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,7 @@ export function ShopTaxonomyForm({
   const [parentCategoryId, setParentCategoryId] = useState(category?.parentCategoryId ?? "none");
   const [sortOrder, setSortOrder] = useState(String(item?.sortOrder ?? 0));
   const [isActive, setIsActive] = useState(item?.isActive ?? true);
+  const [uploading, setUploading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const parentOptions = useMemo(
     () => categories.filter((entry) => entry.objectId !== item?.objectId && entry.isActive),
@@ -96,14 +98,7 @@ export function ShopTaxonomyForm({
         <Field label="اسلاگ" error={errors.slug}>
           <Input dir="ltr" value={slug} onChange={(event) => setSlug(event.target.value)} />
         </Field>
-        <Field label={kind === "brand" ? "لوگو" : "تصویر"}>
-          <Input
-            dir="ltr"
-            value={media}
-            onChange={(event) => setMedia(event.target.value)}
-            placeholder="URL تصویر"
-          />
-        </Field>
+        <ShopImageUpload label={kind === "brand" ? "لوگو" : "آیکون دسته‌بندی"} value={media} onChange={setMedia} allowSvg svgOnly={kind === "category"} onUploadingChange={setUploading} />
         <Field label="ترتیب نمایش" error={errors.sortOrder}>
           <Input
             inputMode="numeric"
@@ -137,7 +132,7 @@ export function ShopTaxonomyForm({
           فعال
         </label>
       </div>
-      <Button type="button" className="mt-6" disabled={isSubmitting} onClick={submit}>
+      <Button type="button" className="mt-6" disabled={isSubmitting || uploading} onClick={submit}>
         {isSubmitting ? "در حال ذخیره..." : "ذخیره"}
       </Button>
     </Card>
