@@ -7,6 +7,7 @@ import { DateRangeFilter } from "@/components/shared/date-range-filter";
 import { EmptyState } from "@/components/shared/empty-state";
 import { LoadingState } from "@/components/shared/loading-state";
 import { PageErrorMessage } from "@/components/shared/page-error-message";
+import { PaginationBar } from "@/components/shared/pagination-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,7 +15,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { getErrorMessage } from "@/lib/api/api-error";
 import { formatDateTime } from "@/lib/expert/utils";
 import type { ExitSlip } from "@/lib/models/warehouse.model";
-import { listExitSlips } from "@/lib/services/warehouse.service";
+import { listAllExitSlips } from "@/lib/services/warehouse.service";
 import { formatFaDigits } from "@/lib/utils/number-format";
 import { ListFilter, Search, X } from "lucide-react";
 import Link from "next/link";
@@ -24,6 +25,8 @@ interface ExitSlipRow {
   slip: ExitSlip;
 }
 
+const PAGE_SIZE = 25;
+
 export default function WarehouseExitSlipsPage() {
   const [exitSlips, setExitSlips] = useState<ExitSlip[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,6 +35,7 @@ export default function WarehouseExitSlipsPage() {
   const [deliveryStatusFilter, setDeliveryStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     let isMounted = true;
@@ -41,7 +45,7 @@ export default function WarehouseExitSlipsPage() {
       setError("");
 
       try {
-        const data = await listExitSlips();
+        const data = await listAllExitSlips();
         if (isMounted) setExitSlips(data);
       } catch (loadError) {
         if (isMounted) setError(getErrorMessage(loadError));
@@ -82,6 +86,10 @@ export default function WarehouseExitSlipsPage() {
           Number(new Date(a.slip.createdAt)),
       );
   }, [dateFrom, dateTo, deliveryStatusFilter, exitSlips, search]);
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const hasActiveFilters =
     search.trim().length > 0 ||
@@ -156,7 +164,7 @@ export default function WarehouseExitSlipsPage() {
               <Search className="pointer-events-none absolute top-1/2 right-3.5 z-10 size-4 -translate-y-1/2 text-[#6CAE75]" />
               <Input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => { setSearch(event.target.value); setPage(1); }}
                 placeholder="جستجو بر اساس شماره حواله، کد سفارش یا مشتری"
                 className="pr-10"
               />
@@ -168,7 +176,7 @@ export default function WarehouseExitSlipsPage() {
               <ListFilter className="pointer-events-none absolute top-1/2 right-3.5 z-10 size-4 -translate-y-1/2 text-[#6CAE75]" />
               <SearchableSelect
                 value={deliveryStatusFilter}
-                onValueChange={setDeliveryStatusFilter}
+                onValueChange={(value) => { setDeliveryStatusFilter(value); setPage(1); }}
                 options={[
                   { value: "all", label: "همه وضعیت‌ها" },
                   { value: "confirmed", label: "تأیید شده" },
@@ -186,6 +194,7 @@ export default function WarehouseExitSlipsPage() {
             onChange={(range) => {
               setDateFrom(range.from ?? "");
               setDateTo(range.to ?? "");
+              setPage(1);
             }}
           />
           {hasActiveFilters ? (
@@ -198,6 +207,7 @@ export default function WarehouseExitSlipsPage() {
                 setDeliveryStatusFilter("all");
                 setDateFrom("");
                 setDateTo("");
+                setPage(1);
               }}
             >
               <span>حذف فیلترها</span>
@@ -212,11 +222,11 @@ export default function WarehouseExitSlipsPage() {
       ) : error ? (
         <PageErrorMessage title="دریافت حواله ها انجام نشد" message={error} />
       ) : rows.length > 0 ? (
-        <DataTable
+        <section className="space-y-4"><DataTable
           columns={columns}
-          rows={rows}
+          rows={visibleRows}
           rowKey={(row) => row.slip.objectId || row.slip.id}
-        />
+        /><PaginationBar currentPage={currentPage} totalPages={totalPages} totalItems={rows.length} onPageChange={setPage} /></section>
       ) : (
         <EmptyState
           title="حواله خروجی ثبت نشده"

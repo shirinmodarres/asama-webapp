@@ -432,6 +432,21 @@ export async function listExitSlips(): Promise<ExitSlip[]> {
   return mapExitSlipListDto(data);
 }
 
+export async function listAllExitSlips(): Promise<ExitSlip[]> {
+  const items: ExitSlip[] = [];
+  let page = 1;
+  let totalPages = 1;
+  do {
+    const data = await httpClient.get<{ items: unknown[]; pagination: { totalPages: number } }>(
+      `/api/exit-slips?page=${page}&pageSize=100`,
+    );
+    items.push(...mapExitSlipListDto(data.items));
+    totalPages = data.pagination.totalPages;
+    page += 1;
+  } while (page <= totalPages);
+  return items;
+}
+
 export async function getExitSlip(objectId: string): Promise<ExitSlip> {
   const data = await httpClient.get<unknown>(`/api/exit-slips/${objectId}`);
   const slip = mapExitSlipDto(data);
