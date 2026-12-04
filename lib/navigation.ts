@@ -351,6 +351,13 @@ export const sidebarByRole: Record<PanelRoleKey, SidebarItem[]> = {
       group: "فروشگاه",
     },
     {
+      label: "تأیید مشتریان",
+      href: "/support/shop/customer-approvals",
+      icon: "users",
+      description: "بررسی ثبت‌نام‌های موقت",
+      group: "فروشگاه",
+    },
+    {
       label: "محصولات سایت",
       href: "/support/shop/products",
       icon: "package",
