@@ -217,6 +217,7 @@ export function WebsiteProductForm({
           <Input
             dir="ltr"
             value={form.slug}
+            disabled={Boolean(product?.catalogParentSlug)}
             onChange={(event) => updateField("slug", event.target.value)}
             onBlur={() =>
               updateField("slug", normalizeSlug(form.slug || form.title))
@@ -228,6 +229,7 @@ export function WebsiteProductForm({
         <Field label="SKU" error={errors.sku}>
           <Input
             value={form.sku}
+            disabled={Boolean(product?.catalogParentSlug)}
             onChange={(event) => updateField("sku", event.target.value)}
             aria-invalid={Boolean(errors.sku)}
           />
@@ -606,7 +608,7 @@ function validateForm(
   const errors: Record<string, string> = {};
   if (!form.title.trim()) errors.title = "این فیلد الزامی است.";
   if (!form.sku.trim()) errors.sku = "این فیلد الزامی است.";
-  if (!form.accountingItemCode.trim()) errors.accountingItemCode = "این فیلد الزامی است.";
+  if (!form.accountingItemCode.trim() && !form.sku.includes("+")) errors.accountingItemCode = "این فیلد الزامی است.";
   if (!form.brandId) errors.brandId = "انتخاب برند الزامی است.";
   if (!form.categoryId) errors.categoryId = "انتخاب دسته‌بندی الزامی است.";
   if (!normalizeSlug(form.slug || form.title)) {
