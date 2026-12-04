@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getErrorMessage } from "@/lib/api/api-error";
 import type { WebsiteProduct } from "@/lib/models/shop.model";
-import { getWebsiteProduct } from "@/lib/services/shop-admin.service";
+import { getWebsiteProduct, listWebsiteProductVariants } from "@/lib/services/shop-admin.service";
 import {
   formatFaCurrency,
   formatFaDigits,
@@ -23,6 +23,7 @@ import {
 export default function WebsiteProductDetailPage() {
   const params = useParams<{ id: string }>();
   const [product, setProduct] = useState<WebsiteProduct | null>(null);
+  const [variants, setVariants] = useState<WebsiteProduct[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -33,7 +34,8 @@ export default function WebsiteProductDetailPage() {
       setError("");
       try {
         const data = await getWebsiteProduct(params.id);
-        if (isMounted) setProduct(data);
+        const linked = await listWebsiteProductVariants(params.id);
+        if (isMounted) { setProduct(data); setVariants(linked); }
       } catch (loadError) {
         if (isMounted) setError(getErrorMessage(loadError));
       } finally {
@@ -77,6 +79,7 @@ export default function WebsiteProductDetailPage() {
               </>
             }
           />
+          {product.catalogParentSlug && <Card className="mb-5 p-5"><h2 className="font-semibold">تنوع‌های محصول</h2><p className="mt-2 text-sm">هر رنگ یک کالای مستقل با موجودی و قیمت جداگانه است.</p><div className="mt-3 flex flex-wrap gap-2">{variants.map((variant) => <Button key={variant.objectId} asChild variant="outline"><Link href={`/support/shop/products/${variant.objectId}/edit`}>{variant.catalogVariantColor === "white" ? "سفید" : variant.catalogVariantColor === "silver" ? "سیلور" : variant.sku} · <bdi dir="ltr">{variant.sku}</bdi></Link></Button>)}</div></Card>}
           <section className="grid gap-6 lg:grid-cols-[1fr_320px]">
             <Card className="p-5">
               <div className="grid gap-3 sm:grid-cols-2">

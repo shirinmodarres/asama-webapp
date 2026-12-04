@@ -64,6 +64,8 @@ export function mapWebsiteProductDto(dto: unknown): WebsiteProduct {
     slug: toStringValue(record.slug),
     sku: normalizeDigits(toStringValue(record.sku ?? record.code)),
     accountingItemCode: normalizeDigits(toStringValue(record.accountingItemCode)),
+    catalogParentSlug: toNullableString(record.catalogParentSlug),
+    catalogVariantColor: toNullableString(record.catalogVariantColor),
     sepidarCode: normalizeNullableDigits(record.sepidarCode),
     sepidarItemId:
       record.sepidarItemId === undefined || record.sepidarItemId === null

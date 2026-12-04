@@ -182,6 +182,11 @@ export async function listPublicMagazineCategories(): Promise<
   return mapWebsiteMagazineCategoryListDto(data);
 }
 
+export async function listWebsiteProductVariants(id: string): Promise<WebsiteProduct[]> {
+  const data = await httpClient.get<unknown>(`/api/admin/shop/products/${encodeURIComponent(id)}/variants`);
+  return mapWebsiteProductListDto(data);
+}
+
 export async function listWebsiteOrders(
   filters?: WebsiteOrderFilters,
 ): Promise<WebsiteOrder[]> {

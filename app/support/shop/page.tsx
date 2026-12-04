@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { StorefrontCustomers } from "@/components/shop/storefront-customers";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { SectionHeader } from "@/components/shared/section-header";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 
 const shopSections = [
+  { title: "تأیید مشتریان", description: "بررسی ثبت‌نام‌های موقت مشتریان", href: "/support/shop/customer-approvals" },
   { title: "مدیریت صفحه اصلی", description: "تنظیم بنرها و بخش‌های صفحه اصلی", href: "/support/shop/homepage" },
   {
     title: "محصولات سایت",
@@ -55,6 +57,7 @@ export default function SupportShopPage() {
           </Card>
         ))}
       </section>
+      <StorefrontCustomers />
     </DashboardLayout>
   );
 }

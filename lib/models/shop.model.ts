@@ -38,6 +38,8 @@ export interface WebsiteProduct {
   slug: string;
   sku: string;
   accountingItemCode: string;
+  catalogParentSlug: string | null;
+  catalogVariantColor: string | null;
   sepidarCode: string | null;
   sepidarItemId: number | null;
   description: string | null;
