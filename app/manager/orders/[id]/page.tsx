@@ -330,8 +330,11 @@ export default function ManagerOrderReviewPage() {
         : refreshed;
     });
     if (result.order?.financialApprovalStage === "systems_transfer") {
-      setMessageType("success");
-      setMessage("سفارش برای بررسی انتقال بار به کارشناس سامانه‌ها ارسال شد.");
+      const quotationFailed = result.quotationStatus === "failed";
+      setMessageType(quotationFailed ? "warning" : "success");
+      setMessage(quotationFailed
+        ? "سفارش برای انتقال بار ارسال شد، اما ثبت پیش‌فاکتور سپیدار انجام نشد."
+        : "سفارش برای بررسی انتقال بار به کارشناس سامانه‌ها ارسال شد.");
       setDecision(null);
       return;
     }
