@@ -16,7 +16,7 @@ export function ShopImageUpload({ label, value, onChange, mediaType, slug = "", 
   const needsSlug = ["brands", "categories", "magazine"].includes(mediaType);
   const upload = async (file?: File) => {
     if (!file) return;
-    if (!file.type && /\.svg$/i.test(file.name)) file = new File([file], file.name, { type: "image/svg+xml" });
+    if ((allowSvg || svgOnly) && /\.svg$/i.test(file.name) && file.type !== "image/svg+xml") file = new File([file], file.name, { type: "image/svg+xml" });
     setError("");
     if (needsSlug && !slug) { setError("ابتدا اسلاگ را وارد کنید."); if (input.current) input.current.value = ""; return; }
     if (!types.includes(file.type) || !file.size) { setError("نوع فایل یا محتوای آن معتبر نیست."); if (input.current) input.current.value = ""; return; }
