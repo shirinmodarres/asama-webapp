@@ -4,7 +4,7 @@ import { useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { InlineErrorMessage } from "@/components/shared/inline-error-message";
 import { getErrorMessage } from "@/lib/api/api-error";
-import { httpClient } from "@/lib/api/http-client";
+import { httpClient, resolveApiUrl } from "@/lib/api/http-client";
 
 type Props = { label: string; value: string; onChange: (value: string) => void; mediaType: "brands" | "categories" | "hero" | "promotions" | "magazine" | "assets"; slug?: string; allowSvg?: boolean; svgOnly?: boolean; onUploadingChange?: (uploading: boolean) => void };
 export function ShopImageUpload({ label, value, onChange, mediaType, slug = "", allowSvg = false, svgOnly = false, onUploadingChange }: Props) {
@@ -16,6 +16,7 @@ export function ShopImageUpload({ label, value, onChange, mediaType, slug = "", 
   const needsSlug = ["brands", "categories", "magazine"].includes(mediaType);
   const upload = async (file?: File) => {
     if (!file) return;
+    if (!file.type && /\.svg$/i.test(file.name)) file = new File([file], file.name, { type: "image/svg+xml" });
     setError("");
     if (needsSlug && !slug) { setError("ابتدا اسلاگ را وارد کنید."); if (input.current) input.current.value = ""; return; }
     if (!types.includes(file.type) || !file.size) { setError("نوع فایل یا محتوای آن معتبر نیست."); if (input.current) input.current.value = ""; return; }
@@ -27,8 +28,8 @@ export function ShopImageUpload({ label, value, onChange, mediaType, slug = "", 
   };
   return <div className="space-y-3" aria-busy={uploading}>
     <span id={id} className="block text-sm font-medium text-[#334155]">{label}</span>
-    {value && <div className="flex min-h-28 items-center justify-center rounded-[14px] border border-[#D7DEE6] bg-white p-3"><img src={value} alt={`پیش‌نمایش ${label}`} className="max-h-40 max-w-full object-contain" /></div>}
-    <input ref={input} type="file" accept={types.join(",")} aria-labelledby={id} className="sr-only" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0])} />
+    {value && <div className="flex min-h-28 items-center justify-center rounded-[14px] border border-[#D7DEE6] bg-white p-3"><img src={resolveApiUrl(value)} alt={`پیش‌نمایش ${label}`} className="max-h-40 max-w-full object-contain" /></div>}
+    <input ref={input} type="file" accept={[...types, ...(allowSvg || svgOnly ? [".svg"] : [])].join(",")} aria-labelledby={id} className="sr-only" disabled={uploading} onChange={(event) => void upload(event.target.files?.[0])} />
     <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" disabled={uploading} onClick={() => input.current?.click()}>{uploading ? "در حال بارگذاری..." : value ? "جایگزینی تصویر" : "بارگذاری تصویر"}</Button>{value && <Button type="button" variant="ghost" disabled={uploading} onClick={() => { setError(""); onChange(""); }}>حذف تصویر</Button>}</div>
     {needsSlug && !slug && <p className="text-xs text-[#6B7280]">ابتدا عنوان یا اسلاگ را وارد کنید.</p>}
     <p className="text-xs leading-6 text-[#6B7280]">{svgOnly ? "SVG، حداکثر ۲۵۶ کیلوبایت" : `PNG، JPEG، WebP${allowSvg ? " یا SVG" : ""}؛ حداکثر ۸ مگابایت${allowSvg ? " (SVG: ۲۵۶ کیلوبایت)" : ""}`}</p>
