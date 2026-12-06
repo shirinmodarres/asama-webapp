@@ -335,7 +335,7 @@ export default function ExpertOrderDetailsPage() {
                 <Button
                   type="button"
                   className="h-10 gap-2 rounded-xl bg-[#9A6C18] text-white hover:bg-[#7A520F]"
-                  disabled={isSubmitting || !order.canEdit}
+                  disabled={isSubmitting}
                   onClick={handleResubmitFinancialReview}
                 >
                   {isSubmitting
