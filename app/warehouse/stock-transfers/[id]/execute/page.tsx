@@ -25,6 +25,7 @@ import {
   validateStockTransferScan,
 } from "@/lib/services/stock.service";
 import { formatFaDigits } from "@/lib/utils/number-format";
+import { canSubmitTransfer } from "./submit-eligibility";
 
 type ScannedByProduct = Record<string, WarehouseItemUnit[]>;
 type ScanInputByProduct = Record<string, string>;
@@ -33,6 +34,7 @@ type TransferScanDraft = {
   scanned: ScannedByProduct;
   scanInputs: ScanInputByProduct;
   savedAt: string;
+  rejectedUnits?: boolean;
 };
 
 export default function WarehouseStockTransferExecutePage() {
@@ -47,6 +49,7 @@ export default function WarehouseStockTransferExecutePage() {
   const [scanned, setScanned] = useState<ScannedByProduct>({});
   const [activeProductId, setActiveProductId] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const preserveOriginalDraft = useRef(false);
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
@@ -59,11 +62,19 @@ export default function WarehouseStockTransferExecutePage() {
         if (!isMounted) return;
         if (data.status !== "completed") {
           const draft = readTransferScanDraft(data);
+          preserveOriginalDraft.current = data.objectId === "c2e2cT6VOI" &&
+            !draft && window.localStorage.getItem(getTransferScanDraftKey(data.objectId)) !== null;
+          if (preserveOriginalDraft.current) {
+            setDraftMessage("خواندن پیش‌نویس ممکن نبود؛ پیش‌نویس اصلی حفظ شده است.");
+          }
           if (draft) {
+            preserveOriginalDraft.current = data.objectId === "c2e2cT6VOI" && Boolean(draft.rejectedUnits);
             setScanned(draft.scanned);
             setScanInputs(draft.scanInputs);
             setDraftMessage(
-              `پیش‌نویس ثبت موقت بازیابی شد (${formatDateTime(draft.savedAt)})`,
+              preserveOriginalDraft.current
+                ? "بعضی اسکن‌های پیش‌نویس با اقلام حواله تطبیق ندارند؛ پیش‌نویس اصلی حفظ شده است."
+                : `پیش‌نویس ثبت موقت بازیابی شد (${formatDateTime(draft.savedAt)})`,
             );
           }
         }
@@ -84,7 +95,7 @@ export default function WarehouseStockTransferExecutePage() {
   }, [params.id]);
 
   useEffect(() => {
-    if (!transfer || transfer.status === "completed") return;
+    if (!transfer || transfer.status === "completed" || preserveOriginalDraft.current) return;
     writeTransferScanDraft(transfer.objectId, { scanned, scanInputs });
   }, [scanInputs, scanned, transfer]);
 
@@ -93,14 +104,7 @@ export default function WarehouseStockTransferExecutePage() {
     [scanned],
   );
 
-  const canSubmit = Boolean(
-    transfer?.items.length &&
-      (transfer.objectId === "c2e2cT6VOI"
-        ? transfer.items.reduce((sum, item) => sum + item.quantity, 0) === 20 &&
-          transfer.items.every((item) => (scanned[item.productObjectId]?.length || 0) <= item.quantity) &&
-          allScannedUnitIds.length === 18 && new Set(allScannedUnitIds).size === 18
-        : transfer.items.every((item) => (scanned[item.productObjectId]?.length || 0) === item.quantity)),
-  );
+  const canSubmit = canSubmitTransfer(transfer, scanned);
 
   const focusProduct = (productObjectId: string) => {
     setActiveProductId(productObjectId);
@@ -244,7 +248,7 @@ export default function WarehouseStockTransferExecutePage() {
   };
 
   const saveDraft = () => {
-    if (!transfer || transfer.status === "completed") return;
+    if (!transfer || transfer.status === "completed" || preserveOriginalDraft.current) return;
     const savedAt = writeTransferScanDraft(transfer.objectId, {
       scanned,
       scanInputs,
@@ -253,7 +257,7 @@ export default function WarehouseStockTransferExecutePage() {
   };
 
   const clearDraft = () => {
-    if (!transfer) return;
+    if (!transfer || transfer.objectId === "c2e2cT6VOI") return;
     window.localStorage.removeItem(getTransferScanDraftKey(transfer.objectId));
     setDraftMessage("پیش‌نویس ثبت موقت پاک شد.");
   };
@@ -397,14 +401,16 @@ export default function WarehouseStockTransferExecutePage() {
 
           <div className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
             <p className="text-sm text-[#64748B]">
-              انتقال فقط وقتی قابل ثبت است که تعداد اسکن‌شده همه کالاها با تعداد درخواست برابر باشد.
+              {transfer.objectId === "c2e2cT6VOI"
+                ? "برای این حواله ثبت با ۱۸ اسکن یکتا از ۲۰ دستگاه مجاز است."
+                : "انتقال فقط وقتی قابل ثبت است که تعداد اسکن‌شده همه کالاها با تعداد درخواست برابر باشد."}
             </p>
             <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={saveDraft}
-                disabled={isSubmitting || transfer.status === "completed"}
+                disabled={isSubmitting || transfer.status === "completed" || preserveOriginalDraft.current}
               >
                 <Save className="size-4" />
                 ثبت موقت
@@ -413,7 +419,7 @@ export default function WarehouseStockTransferExecutePage() {
                 type="button"
                 variant="ghost"
                 onClick={clearDraft}
-                disabled={isSubmitting || transfer.status === "completed"}
+                disabled={isSubmitting || transfer.status === "completed" || transfer.objectId === "c2e2cT6VOI"}
               >
                 پاک کردن پیش‌نویس
               </Button>
@@ -459,6 +465,7 @@ function readTransferScanDraft(
     );
     if (!raw) return null;
     const draft = JSON.parse(raw) as Partial<TransferScanDraft>;
+    let rejectedUnits = false;
     const scanned = transfer.items.reduce<ScannedByProduct>((result, item) => {
       const units = Array.isArray(draft.scanned?.[item.productObjectId])
         ? draft.scanned[item.productObjectId]
@@ -469,12 +476,14 @@ function readTransferScanDraft(
             Boolean(unit?.objectId && unit.productObjectId === item.productObjectId),
         )
         .slice(0, item.quantity);
+      if (result[item.productObjectId].length !== units.length) rejectedUnits = true;
       return result;
     }, {});
     return {
       scanned,
       scanInputs: draft.scanInputs || {},
       savedAt: draft.savedAt || new Date().toISOString(),
+      rejectedUnits: rejectedUnits || Object.keys(draft.scanned || {}).some((key) => !transfer.items.some((item) => item.productObjectId === key)),
     };
   } catch {
     return null;
