@@ -159,6 +159,12 @@ export function mapStockTransferRequestDto(dto: unknown): StockTransferRequest {
         item.productNameSnapshot ?? item.productName,
       ),
       quantity: toNumberValue(item.quantity),
+      ...(item.discrepancy ? { discrepancy: {
+        status: toStringValue(toRecord(item.discrepancy).status),
+        quantity: toNumberValue(toRecord(item.discrepancy).quantity),
+        reason: toStringValue(toRecord(item.discrepancy).reason),
+        transferObjectId: toStringValue(toRecord(item.discrepancy).transferObjectId),
+      } } : {}),
       scannedUnitIds: toArray(
         item.scannedUnitIds ?? item.scannedUnitObjectIds,
       ).map((id) => toStringValue(id)),

@@ -69,6 +69,7 @@ export interface StockTransferItem {
   scannedUnitIds: string[];
   scannedUnitObjectIds: string[];
   units?: StockTransferUnit[];
+  discrepancy?: { status: string; quantity: number; reason: string; transferObjectId: string };
 }
 
 export interface StockTransferUnit {

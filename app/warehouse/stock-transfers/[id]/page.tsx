@@ -58,6 +58,7 @@ export default function WarehouseStockTransferDetailPage() {
           ) : null}
         </div>
       </Card>
+      {items.some((item) => item.discrepancy?.status === "open") ? <Card className="border-amber-300 bg-amber-50 p-5 text-sm"><h2 className="font-bold">مغایرت باز سریال</h2><p>دو دستگاه بدون سریال قابل بازیابی ثبت شده‌اند و نیاز به اصلاح دستی دارند.</p>{items.filter((item) => item.discrepancy?.status === "open").map((item) => <p key={item.productObjectId}>{item.productName || item.productObjectId}: {formatNumber(item.discrepancy!.quantity)} دستگاه</p>)}</Card> : null}
       <Card className="overflow-hidden p-0"><div className="border-b border-[#E5E7EB] px-5 py-4"><h2 className="font-bold">اقلام انتقال</h2></div><div className="overflow-x-auto"><table className="w-full border-collapse text-right text-sm"><thead className="bg-[#EEF4F8] text-[#1F3A5F]"><tr><th className="border-b border-[#D8E4F0] px-4 py-3">ردیف</th><th className="border-b border-[#D8E4F0] px-4 py-3">کالا</th><th className="border-b border-[#D8E4F0] px-4 py-3">تعداد</th></tr></thead><tbody>{items.map((item,index)=><tr key={`${item.productObjectId}-${index}`} className="border-t border-[#D8E4F0]"><td className="px-4 py-3">{formatNumber(index+1)}</td><td className="px-4 py-3">{item.productName || "-"}</td><td className="px-4 py-3">{formatNumber(item.quantity)}</td></tr>)}</tbody></table></div></Card>
     </div>}
   </DashboardLayout>;

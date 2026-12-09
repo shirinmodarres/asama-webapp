@@ -75,7 +75,7 @@ export default function StockTransferPdfPage() {
           informationSections={documentData.informationSections}
           summaryRows={documentData.summaryRows}
           detailRows={summaryOnly ? [] : documentData.detailRows}
-          noteFields={summaryOnly ? [] : documentData.noteFields}
+          noteFields={summaryOnly ? documentData.noteFields.filter((field) => field.label === "مغایرت باز سریال") : documentData.noteFields}
           showSignatures={!summaryOnly}
           signatureLabels={["امضای انباردار مبدأ", "امضای انباردار مقصد"]}
         />
@@ -128,7 +128,13 @@ function buildTransferDocumentData(transfer: StockTransferRequest) {
     }],
     summaryRows,
     detailRows,
-    noteFields: transfer.note ? [{ label: "توضیحات", value: transfer.note }] : [],
+    noteFields: [
+      ...(transfer.note ? [{ label: "توضیحات", value: transfer.note }] : []),
+      ...items.filter((item) => item.discrepancy?.status === "open").map((item) => ({
+        label: "مغایرت باز سریال",
+        value: `${item.productName || item.productObjectId}: ${formatFaDigits(String(item.discrepancy!.quantity))} دستگاه؛ سریال قابل بازیابی نیست و نیاز به اصلاح دستی دارد.`,
+      })),
+    ],
   };
 }
 
