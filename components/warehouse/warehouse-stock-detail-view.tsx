@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search } from "lucide-react";
+import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
 import { useParams } from "next/navigation";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -165,7 +166,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
         </Card>
         <Card className="p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-[#102034]">برندهای موجود</h2><p className="mt-1 text-sm text-[#64748B]">ابتدا برند را انتخاب کنید تا محصولات همان برند نمایش داده شود.</p></div><Badge variant="neutral">{formatNumber(brands.length)} برند</Badge></div>
-          {brands.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{brands.map((brand) => { const key = brand.brandObjectId || UNBRANDED_KEY; const selected = selectedBrandId === key; return <button key={key} type="button" onClick={() => setSelectedBrandId(key)} className={`rounded-xl border p-4 text-right transition ${selected ? "border-[#21446E] bg-[#F2F7FC] shadow-sm" : "border-[#E5E7EB] bg-white hover:border-[#9DB5CE]"}`}><div className="flex items-center justify-between gap-3"><span className="font-semibold text-[#102034]">{brand.brandName}</span><Badge variant={selected ? "brand" : "neutral"}>{formatNumber(brand.productCount)} کالا</Badge></div><p className="mt-3 text-sm text-[#64748B]">موجودی واقعی: {formatNumber(brand.realQuantity)}</p></button>; })}</div> : <EmptyState title="برندی در این انبار یافت نشد" description="برای این انبار موجودی محصولی ثبت نشده است." />}
+          {brands.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{brands.map((brand) => { const key = brand.brandObjectId || UNBRANDED_KEY; const selected = selectedBrandId === key; return <button key={key} type="button" onClick={() => setSelectedBrandId(key)} className={`rounded-xl border p-4 text-right transition ${selected ? "border-[#21446E] bg-[#F2F7FC] shadow-sm" : "border-[#E5E7EB] bg-white hover:border-[#9DB5CE]"}`}><div className="flex items-center justify-between gap-3"><span className="font-semibold text-[#102034]">{brand.brandName}</span><Badge variant={selected ? "brand" : "neutral"}>{formatNumber(brand.productCount)} کالا</Badge></div><p className="mt-3 text-sm text-[#64748B]">موجودی سریالی: {formatNumber(brand.realQuantity)}</p></button>; })}</div> : <EmptyState title="برندی در این انبار یافت نشد" description="برای این انبار موجودی محصولی ثبت نشده است." />}
         </Card>
         {selectedBrandId ? <section className="space-y-4">{brandKpis ? <KpiGrid title="خلاصه موجودی برند" kpis={brandKpis} /> : null}<Card className="p-4"><div className="relative"><Search className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#6CAE75]" /><Input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="جستجوی نام یا کد کالا" className="pr-10" /></div></Card>{isLoadingProducts ? <LoadingState title="در حال دریافت محصولات برند" /> : productsError ? <PageErrorMessage title="دریافت محصولات انجام نشد" message={productsError} /> : visibleProducts.length ? <div className="space-y-3">{visibleProducts.map((product) => <ProductSummaryCard key={product.productObjectId} product={product} unitsPage={unitPages[product.productObjectId]} isOpen={expandedProductId === product.productObjectId} isLoadingUnits={Boolean(loadingUnits[product.productObjectId])} onToggle={() => void toggleProduct(product)} onPageChange={(page) => void loadUnits(product.productObjectId, page)} />)}</div> : <EmptyState title="محصولی برای این برند یافت نشد" description="محصولی با این عبارت یا برند در انبار پیدا نشد." />}</section> : null}
       </div>
@@ -174,7 +175,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
 }
 
 function KpiGrid({ title, kpis }: { title: string; kpis: WarehouseStockKpis }) {
-  const items = [["موجودی واقعی", kpis.realQuantity], ["رزرو شده", kpis.reservedQuantity], ["قابل فروش", kpis.availableForSale], ["خارج شده از انبار", kpis.exitedQuantity]] as const;
+  const items = [["موجودی سریالی", kpis.realQuantity], ["رزرو شده", kpis.reservedQuantity], ["قابل فروش", kpis.availableForSale], ["خارج شده از انبار", kpis.exitedQuantity]] as const;
   return <Card className="p-5"><h2 className="mb-4 text-lg font-bold text-[#102034]">{title}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{items.map(([label, value]) => <div key={label} className="rounded-xl border border-[#E5E7EB] bg-[#FBFCFE] p-4"><p className="text-sm text-[#64748B]">{label}</p><p className="mt-2 text-2xl font-bold text-[#102034]">{formatNumber(value)}</p></div>)}</div></Card>;
 }
 
@@ -191,8 +192,10 @@ function ProductSummaryCard({ product, unitsPage, isOpen, isLoadingUnits, onTogg
           <p className="truncate text-base font-bold text-[#102034] sm:text-lg">{product.productName || "-"}</p>
           <p className="mt-1 text-sm text-[#64748B]">کد کالا: {formatFaDigits(product.productCode || "-")}</p>
         </div>
-        <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 lg:w-[560px]">
-          <Metric label="واقعی" value={product.realQuantity} />
+        <div className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:w-[780px]">
+          <Metric label="موجودی سریالی" value={product.realQuantity} />
+          <span className="rounded-xl border border-[#E7EDF4] bg-[#F7F9FC] px-3 py-2 text-center text-sm"><span className="block text-xs text-[#718096]">موجودی سپیدار</span><SepidarSnapshotQuantity snapshot={product} /></span>
+          <span className="rounded-xl border border-[#E7EDF4] bg-[#F7F9FC] px-3 py-2 text-center text-sm"><span className="block text-xs text-[#718096]">مغایرت موجودی</span><SepidarSnapshotDifference snapshot={product} /></span>
           <Metric label="رزرو" value={product.reservedQuantity} />
           <Metric label="قابل فروش" value={product.availableForSale} />
           <Metric label="خارج شده" value={product.exitedQuantity} />

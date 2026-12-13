@@ -131,6 +131,9 @@ export interface WarehouseStockUnitSummary {
   totalProductCount: number;
   totalUnitCount: number;
   realQuantity: number;
+  sepidarQuantity: number | null;
+  sepidarSyncedAt: string | null;
+  sepidarFiscalYearRef: number | null;
   reservedQuantity: number;
   availableForSale: number;
   exitedQuantity: number;
@@ -161,6 +164,9 @@ export interface WarehouseStockProductSummary {
   brandObjectId: string | null;
   brandName: string;
   realQuantity: number;
+  sepidarQuantity: number | null;
+  sepidarSyncedAt: string | null;
+  sepidarFiscalYearRef: number | null;
   reservedQuantity: number;
   availableForSale: number;
   exitedQuantity: number;

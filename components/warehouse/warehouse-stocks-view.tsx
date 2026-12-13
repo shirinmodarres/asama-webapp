@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
+import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
@@ -74,9 +75,11 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
     },
     {
       key: "realQuantity",
-      header: "موجودی واقعی",
+      header: "موجودی سریالی",
       render: (row) => formatNumber(row.realQuantity),
     },
+    { key: "sepidarQuantity", header: "موجودی سپیدار", render: (row) => <SepidarSnapshotQuantity snapshot={row} aggregate /> },
+    { key: "sepidarDifference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={row} /> },
     {
       key: "reservedQuantity",
       header: "رزرو شده",
@@ -94,7 +97,7 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
     },
     {
       key: "sync",
-      header: "آخرین همگام‌سازی",
+      header: "آخرین همگام‌سازی فهرست انبارها",
       render: (row) =>
         row.lastSepidarSyncAt ? formatDateTime(row.lastSepidarSyncAt) : "-",
     },
