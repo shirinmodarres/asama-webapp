@@ -37,6 +37,9 @@ export interface ProductStockInventory {
   stockTitle: string;
   stock: SepidarStock | null;
   realQuantity: number;
+  sepidarQuantity: number | null;
+  sepidarSyncedAt: string | null;
+  sepidarFiscalYearRef: number | null;
   salesQuantity: number;
   salesCapacity: number;
   useFullRealQuantityForSales: boolean;

@@ -376,3 +376,7 @@ export async function bulkUpdateProductStockInventory(
     },
   };
 }
+
+export async function syncSepidarInventory(): Promise<{ updated: unknown[]; unchanged: unknown[]; ambiguous: unknown[]; unmapped: unknown[]; negative: unknown[] }> {
+  return httpClient.post("/api/manager/sepidar-inventory/sync");
+}

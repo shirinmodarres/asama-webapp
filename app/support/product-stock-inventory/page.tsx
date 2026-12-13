@@ -13,7 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/api/api-error";
-import { formatNumber } from "@/lib/expert/utils";
+import { formatDateTime, formatNumber } from "@/lib/expert/utils";
 import type {
   BulkUpdateProductStockInventoryFailure,
   ProductStockInventory,
@@ -21,6 +21,7 @@ import type {
 import {
   bulkUpdateProductStockInventory,
   listProductStockInventory,
+  syncSepidarInventory,
 } from "@/lib/services/stock.service";
 import { formatFaDigits, toNumber } from "@/lib/utils/number-format";
 import type { RoleKey } from "@/lib/types";
@@ -39,6 +40,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
   const [drafts, setDrafts] = useState<Record<string, DraftState>>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [activeStockKey, setActiveStockKey] = useState("");
@@ -274,6 +276,22 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     }
   };
 
+  const handleSepidarSync = async () => {
+    setIsSyncing(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = await syncSepidarInventory();
+      const refreshed = await listProductStockInventory();
+      setRows(refreshed);
+      setMessage(`همگام‌سازی انجام شد: ${formatNumber(result.updated.length)} به‌روزرسانی، ${formatNumber(result.unchanged.length)} بدون تغییر، ${formatNumber(result.ambiguous.length)} مبهم، ${formatNumber(result.unmapped.length)} بدون تطبیق، ${formatNumber(result.negative.length)} منفی.`);
+    } catch (syncError) {
+      setError(getErrorMessage(syncError));
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const columns: DataTableColumn<ProductStockInventory>[] = [
     {
       key: "product",
@@ -310,8 +328,18 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     },
     {
       key: "real",
-      header: "موجودی واقعی",
+      header: "موجودی سریالی",
       render: (row) => formatNumber(row.realQuantity),
+    },
+    {
+      key: "sepidar",
+      header: "موجودی سپیدار",
+      render: (row) => row.sepidarQuantity === null ? "همگام‌سازی نشده" : <div><div>{formatNumber(row.sepidarQuantity)}</div><div className="mt-1 text-xs text-[#64748B]">{row.sepidarSyncedAt ? `آخرین همگام‌سازی: ${formatDateTime(row.sepidarSyncedAt)}` : "زمان همگام‌سازی نامشخص"}</div></div>,
+    },
+    {
+      key: "discrepancy",
+      header: "مغایرت موجودی",
+      render: (row) => row.sepidarQuantity === null ? "همگام‌سازی نشده" : <span className={row.sepidarQuantity - row.realQuantity !== 0 ? "font-bold text-[#B42318]" : undefined}>{formatNumber(row.sepidarQuantity - row.realQuantity)}</span>,
     },
     {
       key: "sales",
@@ -386,6 +414,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
       <SectionHeader
         title="موجودی فروش بر اساس انبار"
         description="موجودی فروش هر کالا را برای هر انبار سپیدار مدیریت کنید."
+        actions={role === "manager" ? <Button type="button" variant="outline" onClick={() => void handleSepidarSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
       />
       <div className="sticky top-3 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
         <div className="text-sm text-[#334155]">
