@@ -132,6 +132,10 @@ export interface WarehouseStockUnitSummary {
   totalUnitCount: number;
   realQuantity: number;
   sepidarQuantity: number | null;
+  sepidarDiscrepancy: number | null;
+  sepidarSyncedProductCount: number;
+  sepidarTotalProductCount: number;
+  sepidarMixedFiscalYears: boolean;
   sepidarSyncedAt: string | null;
   sepidarFiscalYearRef: number | null;
   reservedQuantity: number;

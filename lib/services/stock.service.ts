@@ -377,6 +377,6 @@ export async function bulkUpdateProductStockInventory(
   };
 }
 
-export async function syncSepidarInventory(): Promise<{ updated: unknown[]; unchanged: unknown[]; ambiguous: unknown[]; unmapped: unknown[]; negative: unknown[] }> {
+export async function syncSepidarInventory(): Promise<{ updated: unknown[]; unchanged: unknown[]; ambiguous: unknown[]; unmapped: unknown[]; negative: unknown[]; missingInventoryPairs: { itemId: string; stockId: string }[]; unsyncedInventory: { inventoryObjectId: string; itemId: string | null; stockId: string | null; reason: string }[] }> {
   return httpClient.post("/api/manager/sepidar-inventory/sync");
 }

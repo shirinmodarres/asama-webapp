@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Save, Search } from "lucide-react";
+import { SepidarSyncReport } from "@/components/warehouse/sepidar-sync-report";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
@@ -41,6 +42,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncReport, setSyncReport] = useState<Awaited<ReturnType<typeof syncSepidarInventory>> | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [activeStockKey, setActiveStockKey] = useState("");
@@ -282,6 +284,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     setMessage("");
     try {
       const result = await syncSepidarInventory();
+      setSyncReport(result);
       const refreshed = await listProductStockInventory();
       setRows(refreshed);
       setMessage(`همگام‌سازی انجام شد: ${formatNumber(result.updated.length)} به‌روزرسانی، ${formatNumber(result.unchanged.length)} بدون تغییر، ${formatNumber(result.ambiguous.length)} مبهم، ${formatNumber(result.unmapped.length)} بدون تطبیق، ${formatNumber(result.negative.length)} منفی.`);
@@ -414,7 +417,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
       <SectionHeader
         title="موجودی فروش بر اساس انبار"
         description="موجودی فروش هر کالا را برای هر انبار سپیدار مدیریت کنید."
-        actions={role === "manager" ? <Button type="button" variant="outline" onClick={() => void handleSepidarSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
+        actions={(role === "manager" || role === "support") ? <Button type="button" variant="outline" onClick={() => void handleSepidarSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
       />
       <div className="sticky top-3 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
         <div className="text-sm text-[#334155]">
@@ -437,6 +440,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
         <div className="asama-banner px-4 py-3 text-sm">{message}</div>
       ) : null}
       {error ? <InlineErrorMessage message={error} /> : null}
+      {syncReport ? <SepidarSyncReport report={syncReport} /> : null}
       {failedUpdates.length ? (
         <div className="rounded-lg border border-[#F3B4B4] bg-[#FFF1F1] px-4 py-3 text-sm text-[#8A1F1F]">
           <p className="font-semibold">خطا در برخی ردیف‌ها</p>

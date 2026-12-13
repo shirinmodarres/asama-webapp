@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
+import { SepidarSyncReport } from "@/components/warehouse/sepidar-sync-report";
+import { syncSepidarInventory } from "@/lib/services/stock.service";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
@@ -30,6 +32,8 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncReport, setSyncReport] = useState<Awaited<ReturnType<typeof syncSepidarInventory>> | null>(null);
 
   const loadRows = async (query = "") => {
     setIsLoading(true);
@@ -49,6 +53,20 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
     }, 250);
     return () => window.clearTimeout(timeoutId);
   }, [search]);
+
+  const handleSync = async () => {
+    setIsSyncing(true);
+    setError("");
+    try {
+      const report = await syncSepidarInventory();
+      setSyncReport(report);
+      await loadRows(search);
+    } catch (syncError) {
+      setError(getErrorMessage(syncError));
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const columns: DataTableColumn<WarehouseStockUnitSummary>[] = [
     {
@@ -79,7 +97,7 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
       render: (row) => formatNumber(row.realQuantity),
     },
     { key: "sepidarQuantity", header: "موجودی سپیدار", render: (row) => <SepidarSnapshotQuantity snapshot={row} aggregate /> },
-    { key: "sepidarDifference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={row} /> },
+    { key: "sepidarDifference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={row} aggregate /> },
     {
       key: "reservedQuantity",
       header: "رزرو شده",
@@ -117,7 +135,9 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
       <SectionHeader
         title="موجودی قابل ردیابی انبارها"
         description="موجودی هر انبار بر اساس کدهای رهگیری و سریال‌های ثبت‌شده"
+        actions={role === "manager" || role === "support" ? <Button type="button" variant="outline" onClick={() => void handleSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
       />
+      {syncReport ? <SepidarSyncReport report={syncReport} /> : null}
 
       <section className="rounded-xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <label className="grid gap-2 text-sm font-medium text-[#334155]">

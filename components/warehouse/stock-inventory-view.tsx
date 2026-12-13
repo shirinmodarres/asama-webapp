@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
+import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
@@ -12,7 +13,7 @@ import { SectionHeader } from "@/components/shared/section-header";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/api/api-error";
 import type { PanelRoleKey } from "@/lib/domain/roles";
-import { formatDateTime, formatNumber } from "@/lib/expert/utils";
+import { formatNumber } from "@/lib/expert/utils";
 import type { ProductStockInventory, SepidarStock } from "@/lib/models/stock.model";
 import { listStocks } from "@/lib/services/stock.service";
 import { listWarehouseInventory } from "@/lib/services/warehouse.service";
@@ -69,9 +70,18 @@ export function StockInventoryView({
 
   const snapshotForStock = (stock: SepidarStock) => {
     const entries = inventories.filter((item) => item.stockObjectId === stock.objectId);
-    if (!entries.length || entries.some((item) => item.sepidarQuantity === null || item.sepidarFiscalYearRef === null) || new Set(entries.map((item) => item.sepidarFiscalYearRef)).size !== 1) return null;
-    const times = entries.map((item) => item.sepidarSyncedAt).filter((time): time is string => Boolean(time)).sort();
-    return { quantity: entries.reduce((sum, item) => sum + (item.sepidarQuantity ?? 0), 0), syncedAt: times.length === entries.length ? times[0] : null };
+    const synced = entries.filter((item) => item.sepidarQuantity !== null && item.sepidarFiscalYearRef !== null);
+    const mixed = new Set(synced.map((item) => item.sepidarFiscalYearRef)).size > 1;
+    const times = synced.map((item) => item.sepidarSyncedAt).filter((time): time is string => Boolean(time)).sort();
+    return {
+      realQuantity: stock.realInventoryCount,
+      sepidarQuantity: synced.length && !mixed ? synced.reduce((sum, item) => sum + item.sepidarQuantity!, 0) : null,
+      sepidarDiscrepancy: synced.length && !mixed ? synced.reduce((sum, item) => sum + item.sepidarQuantity! - item.realQuantity, 0) : null,
+      sepidarSyncedAt: synced.length && times.length === synced.length ? times[0] : null,
+      sepidarSyncedProductCount: synced.length,
+      sepidarTotalProductCount: entries.length,
+      sepidarMixedFiscalYears: mixed,
+    };
   };
 
   const columns: DataTableColumn<SepidarStock>[] = [
@@ -97,12 +107,12 @@ export function StockInventoryView({
     {
       key: "sepidar",
       header: "موجودی سپیدار",
-      render: (row) => { const snapshot = snapshotForStock(row); return snapshot ? <div><div>{formatNumber(snapshot.quantity)}</div><div className="mt-1 text-xs text-[#64748B]">{snapshot.syncedAt ? `قدیمی‌ترین همگام‌سازی: ${formatDateTime(snapshot.syncedAt)}` : "زمان همگام‌سازی نامشخص"}</div></div> : "همگام‌سازی نشده"; },
+      render: (row) => <SepidarSnapshotQuantity snapshot={snapshotForStock(row)} aggregate />,
     },
     {
       key: "discrepancy",
       header: "مغایرت موجودی",
-      render: (row) => { const snapshot = snapshotForStock(row); if (!snapshot) return "همگام‌سازی نشده"; const difference = snapshot.quantity - row.realInventoryCount; return <span className={difference !== 0 ? "font-bold text-[#B42318]" : undefined}>{formatNumber(difference)}</span>; },
+      render: (row) => <SepidarSnapshotDifference snapshot={snapshotForStock(row)} aggregate />,
     },
     {
       key: "sales",

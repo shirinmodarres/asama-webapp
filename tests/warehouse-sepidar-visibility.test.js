@@ -43,3 +43,24 @@ test('all six role routes select the shared overview and detail views', () => {
     assert.match(content, /SepidarSnapshotDifference/);
   }
 });
+
+test('partial overview displays synced subtotal, counts and matched-only discrepancy', () => {
+  const partial = { sepidarQuantity: 8, sepidarSyncedAt: '2026-01-01', realQuantity: 107, sepidarDiscrepancy: 1, sepidarSyncedProductCount: 2, sepidarTotalProductCount: 3 };
+  const total = renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: partial, aggregate: true }));
+  assert.match(total, /همگام‌سازی ناقص/);
+  assert.match(total, /2 \/ 3/);
+  assert.match(total, />8</);
+  const difference = renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: partial, aggregate: true }));
+  assert.match(difference, />1</);
+  assert.doesNotMatch(difference, /-99/);
+  const mixed = { ...partial, sepidarQuantity: null, sepidarMixedFiscalYears: true };
+  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: mixed, aggregate: true })), /سال‌های مالی متفاوت/);
+});
+
+test('support and manager can reach the manual sync action; warehouse cannot', () => {
+  const page = fs.readFileSync('components/warehouse/warehouse-stocks-view.tsx', 'utf8');
+  assert.match(page, /role === "manager" \|\| role === "support"/);
+  assert.match(page, /همگام‌سازی موجودی سپیدار/);
+  const supportPage = fs.readFileSync('app/support/product-stock-inventory/page.tsx', 'utf8');
+  assert.match(supportPage, /role === "manager" \|\| role === "support"/);
+});
