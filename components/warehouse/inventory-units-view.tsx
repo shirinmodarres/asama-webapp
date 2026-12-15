@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronLeft, ListFilter, Search, X } from "lucide-react";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
+import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
+import { activeWarehouses } from "@/lib/utils/active-warehouses";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -61,7 +63,7 @@ export function InventoryUnitsView({ role, title, subtitle }: InventoryUnitsView
       ]);
       setRows(inventoryData);
       setProducts(productData.filter((product) => product.isSyncedFromSepidar));
-      setStocks(stockData);
+      setStocks(activeWarehouses(stockData));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {
@@ -109,7 +111,9 @@ export function InventoryUnitsView({ role, title, subtitle }: InventoryUnitsView
       ),
     },
     { key: "stock", header: "انبار", render: (row) => row.stockTitle || "-" },
-    { key: "real", header: "موجودی رزرو شده", render: (row) => formatNumber(row.reservedQuantity) },
+    { key: "real", header: "موجودی سریالی", render: (row) => formatNumber(row.realQuantity) },
+    { key: "sepidar", header: "موجودی سپیدار", render: (row) => <SepidarSnapshotQuantity snapshot={row} /> },
+    { key: "difference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={row} /> },
     { key: "sales", header: "موجودی فروش", render: (row) => formatNumber(row.salesQuantity) },
     { key: "reserved", header: "رزرو شده", render: (row) => formatNumber(row.reservedQuantity) },
     {
@@ -152,8 +156,10 @@ export function InventoryUnitsView({ role, title, subtitle }: InventoryUnitsView
 
   const visibleRows = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return rows;
+    const activeIds = new Set(stocks.map((stock) => stock.objectId));
     return rows.filter((row) => {
+      if (!row.stockObjectId || !activeIds.has(row.stockObjectId)) return false;
+      if (!term) return true;
       const haystack = [
         row.productName,
         row.productSku,
@@ -164,7 +170,7 @@ export function InventoryUnitsView({ role, title, subtitle }: InventoryUnitsView
         .toLowerCase();
       return haystack.includes(term);
     });
-  }, [rows, searchTerm]);
+  }, [rows, searchTerm, stocks]);
 
   return (
     <DashboardLayout role={role} title={title}>
@@ -254,7 +260,7 @@ export function InventoryUnitsView({ role, title, subtitle }: InventoryUnitsView
         <PageErrorMessage title="دریافت موجودی قابل ردیابی انجام نشد" message={error} />
       ) : visibleRows.length ? (
         <div className="space-y-3">
-          <DataTable columns={columns} rows={visibleRows} rowKey={rowKey} />
+          <DataTable columns={columns} rows={visibleRows} rowKey={rowKey} pageSize={50} />
           {visibleRows.map((row) =>
             expanded[rowKey(row)] ? (
               <div key={`${rowKey(row)}-units`} className="overflow-x-auto rounded-xl border border-[#E5E7EB] bg-white">

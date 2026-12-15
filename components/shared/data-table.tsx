@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -16,9 +19,14 @@ interface DataTableProps<T> {
   columns: DataTableColumn<T>[];
   rows: T[];
   rowKey: (row: T) => string;
+  pageSize?: number;
 }
 
-export function DataTable<T>({ columns, rows, rowKey }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, pageSize }: DataTableProps<T>) {
+  const [page, setPage] = useState(1);
+  const pages = pageSize && pageSize > 0 ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+  const currentPage = Math.min(page, pages);
+  const visibleRows = pageSize && pageSize > 0 ? rows.slice((currentPage - 1) * pageSize, currentPage * pageSize) : rows;
   return (
     <Card className="min-w-0 max-w-full overflow-hidden">
       <div className="overflow-x-auto overflow-y-visible">
@@ -44,7 +52,7 @@ export function DataTable<T>({ columns, rows, rowKey }: DataTableProps<T>) {
             </tr>
           </thead>
           <tbody className="divide-y divide-[#EEF2F6]">
-            {rows.map((row, index) => (
+            {visibleRows.map((row, index) => (
               <tr
                 key={`${rowKey(row) ?? "row"}-${index}`}
                 className={cn(
@@ -73,6 +81,7 @@ export function DataTable<T>({ columns, rows, rowKey }: DataTableProps<T>) {
           </tbody>
         </table>
       </div>
+      {pages > 1 ? <div className="flex items-center justify-between gap-3 border-t border-[#E9EEF3] px-5 py-3 text-sm"><span>صفحه {currentPage.toLocaleString("fa-IR")} از {pages.toLocaleString("fa-IR")}</span><div className="flex gap-2"><button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)} className="rounded border px-3 py-1 disabled:opacity-40">قبلی</button><button type="button" disabled={currentPage >= pages} onClick={() => setPage(currentPage + 1)} className="rounded border px-3 py-1 disabled:opacity-40">بعدی</button></div></div> : null}
     </Card>
   );
 }

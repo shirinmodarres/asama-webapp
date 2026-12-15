@@ -6,7 +6,7 @@ export default function WarehouseInventoryPage() {
       role="warehouse"
       title="موجودی"
       sectionTitle="موجودی انبارهای سپیدار"
-      description="مشاهده موجودی واقعی، فروش و رزروشده هر کالا در انبارهای سپیدار"
+      description="مشاهده موجودی سریالی، فروش و رزروشده هر کالا در انبارهای سپیدار"
     />
   );
 }

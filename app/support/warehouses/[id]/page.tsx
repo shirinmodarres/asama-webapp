@@ -1,5 +1,7 @@
 "use client";
 
+import { SepidarSnapshotQuantity, SepidarSnapshotDifference } from "@/components/warehouse/sepidar-snapshot";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -85,9 +87,12 @@ export default function SupportWarehouseDetailPage() {
     },
     {
       key: "real",
-      header: "موجودی واقعی",
+      header: "موجودی سریالی",
       render: (row) => formatNumber(row.realQuantity),
     },
+    { key: "sepidar", header: "موجودی سپیدار", render: (row) => <SepidarSnapshotQuantity snapshot={row} /> },
+    { key: "difference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={row} /> },
+    { key: "available", header: "موجودی قابل فروش", render: (row) => formatNumber(row.availableForSale) },
     {
       key: "sales",
       header: "موجودی فروش",

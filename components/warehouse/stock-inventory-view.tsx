@@ -14,9 +14,8 @@ import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/api/api-error";
 import type { PanelRoleKey } from "@/lib/domain/roles";
 import { formatNumber } from "@/lib/expert/utils";
-import type { ProductStockInventory, SepidarStock } from "@/lib/models/stock.model";
+import type { SepidarStock } from "@/lib/models/stock.model";
 import { listStocks } from "@/lib/services/stock.service";
-import { listWarehouseInventory } from "@/lib/services/warehouse.service";
 import { formatFaDigits } from "@/lib/utils/number-format";
 import { activeWarehouses } from "@/lib/utils/active-warehouses";
 
@@ -34,7 +33,6 @@ export function StockInventoryView({
   description,
 }: StockInventoryViewProps) {
   const [stocks, setStocks] = useState<SepidarStock[]>([]);
-  const [inventories, setInventories] = useState<ProductStockInventory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -45,8 +43,8 @@ export function StockInventoryView({
       setIsLoading(true);
       setError("");
       try {
-        const [data, inventory] = await Promise.all([listStocks(), listWarehouseInventory()]);
-        if (isMounted) { setStocks(data); setInventories(inventory); }
+        const data = await listStocks();
+        if (isMounted) setStocks(data);
       } catch (loadError) {
         if (isMounted) setError(getErrorMessage(loadError));
       } finally {
@@ -69,21 +67,12 @@ export function StockInventoryView({
     );
   }, [stocks, search]);
 
-  const snapshotForStock = (stock: SepidarStock) => {
-    const entries = inventories.filter((item) => item.stockObjectId === stock.objectId);
-    const synced = entries.filter((item) => item.sepidarQuantity !== null && item.sepidarFiscalYearRef !== null);
-    const mixed = new Set(synced.map((item) => item.sepidarFiscalYearRef)).size > 1;
-    const times = synced.map((item) => item.sepidarSyncedAt).filter((time): time is string => Boolean(time)).sort();
-    return {
-      realQuantity: stock.realInventoryCount,
-      sepidarQuantity: synced.length && !mixed ? synced.reduce((sum, item) => sum + item.sepidarQuantity!, 0) : null,
-      sepidarDiscrepancy: synced.length && !mixed ? synced.reduce((sum, item) => sum + item.sepidarQuantity! - item.realQuantity, 0) : null,
-      sepidarSyncedAt: synced.length && times.length === synced.length ? times[0] : null,
-      sepidarSyncedProductCount: synced.length,
-      sepidarTotalProductCount: entries.length,
-      sepidarMixedFiscalYears: mixed,
-    };
-  };
+  const snapshotForStock = (stock: SepidarStock) => ({
+    ...stock,
+    realQuantity: stock.realInventoryCount,
+    sepidarQuantity: stock.sepidarQuantity ?? null,
+    sepidarSyncedAt: stock.sepidarSyncedAt ?? null,
+  });
 
   const columns: DataTableColumn<SepidarStock>[] = [
     {
@@ -157,6 +146,7 @@ export function StockInventoryView({
         <PageErrorMessage title="دریافت موجودی انجام نشد" message={error} />
       ) : rows.length ? (
         <DataTable
+              pageSize={50}
           columns={columns}
           rows={rows}
           rowKey={(row) => row.objectId}

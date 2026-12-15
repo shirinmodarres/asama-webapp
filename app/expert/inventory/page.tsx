@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { AssignedProductsPage } from "@/app/expert/products/page";
 
 export default function ExpertInventoryPage() {
-  redirect("/expert/orders/new");
+  return <AssignedProductsPage role="expert" inventoryView />;
 }

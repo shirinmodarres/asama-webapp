@@ -113,6 +113,9 @@ export interface WarehouseInventoryUnitRow {
   status: WarehouseUnitStatus | string;
   statusLabel: string;
   realQuantity: number;
+  sepidarQuantity: number | null;
+  sepidarSyncedAt: string | null;
+  sepidarFiscalYearRef: number | null;
   salesQuantity: number;
   salesCapacity?: number;
   reservedQuantity: number;

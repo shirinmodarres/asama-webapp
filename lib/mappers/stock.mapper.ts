@@ -40,6 +40,13 @@ export function mapSepidarStockDto(dto: unknown): SepidarStock {
     isActive: toBooleanValue(record.isActive ?? true),
     isZagros: toBooleanValue(record.isZagros),
     realInventoryCount: toNumberValue(record.realInventoryCount),
+    sepidarQuantity: record.sepidarQuantity == null ? null : toNumberValue(record.sepidarQuantity),
+    sepidarSyncedAt: toNullableString(record.sepidarSyncedAt),
+    sepidarFiscalYearRef: record.sepidarFiscalYearRef == null ? null : toNumberValue(record.sepidarFiscalYearRef),
+    sepidarDiscrepancy: record.sepidarDiscrepancy == null ? null : toNumberValue(record.sepidarDiscrepancy),
+    sepidarSyncedProductCount: toNumberValue(record.sepidarSyncedProductCount),
+    sepidarTotalProductCount: toNumberValue(record.sepidarTotalProductCount),
+    sepidarMixedFiscalYears: toBooleanValue(record.sepidarMixedFiscalYears),
     salesInventoryCount: toNumberValue(record.salesInventoryCount),
     reservedInventoryCount: toNumberValue(record.reservedInventoryCount),
     availableSalesInventoryCount: toNumberValue(

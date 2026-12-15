@@ -161,6 +161,7 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
         <PageErrorMessage title="دریافت انبارها انجام نشد" message={error} />
       ) : rows.length ? (
         <DataTable
+              pageSize={50}
           columns={columns}
           rows={rows}
           rowKey={(row) => row.objectId}

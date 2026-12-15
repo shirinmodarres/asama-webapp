@@ -71,6 +71,12 @@ export const sidebarByRole: Record<PanelRoleKey, SidebarItem[]> = {
       icon: "boxes",
       description: "کالاهای قابل فروش و قیمت‌ها",
     },
+    {
+      label: "موجودی کالا",
+      href: "/expert/inventory",
+      icon: "boxes",
+      description: "موجودی انبارهای مجاز",
+    },
   ],
   naja: [
     {

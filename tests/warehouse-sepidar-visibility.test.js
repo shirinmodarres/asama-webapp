@@ -20,7 +20,7 @@ test('rendered snapshot distinguishes unsynced from zero and highlights discrepa
   const missing = { sepidarQuantity: null, sepidarSyncedAt: null, realQuantity: 4 };
   assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: missing })), /aria-label="مقدار جاری سپیدار موجود نیست"/);
   assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: missing })), /aria-label="مقدار جاری سپیدار موجود نیست"/);
-  const zero = { sepidarQuantity: 0, sepidarSyncedAt: '2026-01-01', realQuantity: 4 };
+  const zero = { sepidarQuantity: 0, sepidarFiscalYearRef: 11, sepidarSyncedAt: '2026-01-01', realQuantity: 4 };
   assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: zero })), /0.*2026-01-01/);
   const difference = renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: zero }));
   assert.match(difference, /-4/);
@@ -45,7 +45,7 @@ test('all six role routes select the shared overview and detail views', () => {
 });
 
 test('partial overview displays synced subtotal, counts and matched-only discrepancy', () => {
-  const partial = { sepidarQuantity: 8, sepidarSyncedAt: '2026-01-01', realQuantity: 107, sepidarDiscrepancy: 1, sepidarSyncedProductCount: 2, sepidarTotalProductCount: 3 };
+  const partial = { sepidarQuantity: 8, sepidarFiscalYearRef: 11, sepidarSyncedAt: '2026-01-01', realQuantity: 107, sepidarDiscrepancy: 1, sepidarSyncedProductCount: 2, sepidarTotalProductCount: 3 };
   const total = renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: partial, aggregate: true }));
   assert.match(total, /همگام‌سازی ناقص/);
   assert.match(total, /2 \/ 3/);
@@ -73,4 +73,27 @@ test('active stock list includes Etka and warehouses without serial inventory', 
   vm.runInThisContext(`(function(module, exports) { ${compiled}\n})`)(result, result.exports);
   const stocks = [{ title: 'Etka', isActive: true, totalUnitCount: 0 }, { title: 'inactive', isActive: false, totalUnitCount: 1 }, { title: 'other', isActive: true, totalUnitCount: 3 }];
   assert.deepEqual(result.exports.activeWarehouses(stocks).map((stock) => stock.title), ['Etka', 'other']);
+});
+
+test('inventory table paginates 2,279 rows instead of rendering them all', () => {
+  const input = fs.readFileSync('components/shared/data-table.tsx', 'utf8');
+  const js = ts.transpileModule(input, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const mod = { exports: {} };
+  vm.runInThisContext(`(function(require, module, exports) { ${js}\n})`)((name) => {
+    if (name === 'react' || name === 'react/jsx-runtime') return require(name);
+    if (name === '@/components/ui/card') return { Card: ({ children }) => React.createElement('div', null, children) };
+    if (name === '@/lib/utils') return { cn: (...args) => args.filter((arg) => typeof arg === 'string').join(' ') };
+    throw new Error(`Unexpected dependency ${name}`);
+  }, mod, mod.exports);
+  const rows = Array.from({ length: 2279 }, (_, id) => ({ id }));
+  const html = renderToStaticMarkup(React.createElement(mod.exports.DataTable, { columns: [{ key: 'id', header: 'ID', render: (row) => `ID-${row.id}` }], rows, rowKey: (row) => String(row.id), pageSize: 50 }));
+  assert.match(html, /ID-49/);
+  assert.doesNotMatch(html, /ID-50/);
+  assert.match(html, /بعدی/);
+});
+
+test('missing fiscal year is not displayed as a current snapshot', () => {
+  const row = { sepidarQuantity: 0, sepidarFiscalYearRef: null, sepidarSyncedAt: null, realQuantity: 3 };
+  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: row })), /مقدار جاری سپیدار موجود نیست/);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: row })), />-3</);
 });

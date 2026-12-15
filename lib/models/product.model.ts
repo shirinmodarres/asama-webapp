@@ -67,6 +67,16 @@ export interface Product {
   salesCapacity?: number;
   hasAvailableSalesQuantity: boolean;
   inventorySource?: "order_options" | "order_snapshot" | string;
+  inventorySnapshots?: Array<{
+    stockObjectId: string;
+    stockTitle: string;
+    realQuantity: number;
+    reservedQuantity: number;
+    availableForSale: number;
+    sepidarQuantity: number | null;
+    sepidarSyncedAt: string | null;
+    sepidarFiscalYearRef: number | null;
+  }>;
   availableStocks: Array<{
     stockObjectId: string;
     sepidarStockId: number | null;

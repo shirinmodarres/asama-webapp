@@ -1,6 +1,9 @@
 "use client";
 
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
+import { ProductInventorySnapshots } from "@/components/warehouse/product-inventory-snapshots";
+import { listInventorySnapshots } from "@/lib/services/stock.service";
+import type { ProductStockInventory } from "@/lib/models/stock.model";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -26,6 +29,7 @@ import { useEffect, useMemo, useState } from "react";
 
 export default function SupportProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
+  const [inventoryRows, setInventoryRows] = useState<ProductStockInventory[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -41,8 +45,8 @@ export default function SupportProductsPage() {
       setError("");
 
       try {
-        const data = await listProducts("support");
-        if (isMounted) setProducts(data);
+        const [data, snapshots] = await Promise.all([listProducts("support"), listInventorySnapshots()]);
+        if (isMounted) { setProducts(data); setInventoryRows(snapshots); }
       } catch (requestError) {
         if (isMounted) {
           setError(getErrorMessage(requestError));
@@ -106,6 +110,17 @@ export default function SupportProductsPage() {
     categoryFilter !== "all" ||
     statusFilter !== "all";
 
+  const inventoryByProduct = useMemo(() => {
+    const result = new Map<string, ProductStockInventory[]>();
+    for (const row of inventoryRows) {
+      if (!row.productObjectId || row.stock?.isActive !== true) continue;
+      const entries = result.get(row.productObjectId) || [];
+      entries.push(row);
+      result.set(row.productObjectId, entries);
+    }
+    return result;
+  }, [inventoryRows]);
+
   const columns: DataTableColumn<Product>[] = [
     {
       key: "name",
@@ -122,6 +137,7 @@ export default function SupportProductsPage() {
     { key: "brand", header: "برند", render: (row) => productBrandLabel(row) },
     { key: "category", header: "دسته بندی", render: (row) => row.category },
     { key: "unit", header: "واحد", render: (row) => row.unit },
+    { key: "inventory", header: "موجودی انبارها", render: (row) => <ProductInventorySnapshots rows={inventoryByProduct.get(row.objectId) || []} /> },
     {
       key: "status",
       header: "وضعیت",
@@ -226,6 +242,7 @@ export default function SupportProductsPage() {
         <PageErrorMessage title="دریافت کالاها انجام نشد" message={error} />
       ) : filteredProducts.length > 0 ? (
         <DataTable
+              pageSize={50}
           columns={columns}
           rows={filteredProducts}
           rowKey={(row) => row.objectId || row.id}

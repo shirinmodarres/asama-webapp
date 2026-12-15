@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Save, Search } from "lucide-react";
+import { SepidarSnapshotQuantity, SepidarSnapshotDifference } from "@/components/warehouse/sepidar-snapshot";
 import { SepidarSyncReport } from "@/components/warehouse/sepidar-sync-report";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
 import type { DataTableColumn } from "@/components/shared/data-table";
@@ -14,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/api/api-error";
-import { formatDateTime, formatNumber } from "@/lib/expert/utils";
+import { formatNumber } from "@/lib/expert/utils";
 import type {
   BulkUpdateProductStockInventoryFailure,
   ProductStockInventory,
@@ -130,6 +131,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
       }
     >();
     rows.forEach((row) => {
+      if (row.stock?.isActive !== true) return;
       const key =
         row.stockObjectId || `sepidar-${row.sepidarStockId ?? row.stockTitle}`;
       const existing = groups.get(key) || {
@@ -337,12 +339,12 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     {
       key: "sepidar",
       header: "موجودی سپیدار",
-      render: (row) => row.sepidarQuantity === null ? "" : <div><div>{formatNumber(row.sepidarQuantity)}</div><div className="mt-1 text-xs text-[#64748B]">{row.sepidarSyncedAt ? `آخرین همگام‌سازی: ${formatDateTime(row.sepidarSyncedAt)}` : "زمان همگام‌سازی نامشخص"}</div></div>,
+      render: (row) => <SepidarSnapshotQuantity snapshot={row} />,
     },
     {
       key: "discrepancy",
       header: "مغایرت موجودی",
-      render: (row) => row.sepidarQuantity === null ? "" : <span className={row.sepidarQuantity - row.realQuantity !== 0 ? "font-bold text-[#B42318]" : undefined}>{formatNumber(row.sepidarQuantity - row.realQuantity)}</span>,
+      render: (row) => <SepidarSnapshotDifference snapshot={row} />,
     },
     {
       key: "sales",
@@ -372,7 +374,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
             />
             {useFull ? (
               <p className="text-xs leading-6 text-[#2F6B3A]">
-                کل موجودی واقعی این انبار، منهای رزرو، به‌صورت خودکار قابل فروش است.
+                کل موجودی سریالی این انبار، منهای رزرو، به‌صورت خودکار قابل فروش است.
               </p>
             ) : null}
           </div>
@@ -400,7 +402,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
               }
               className="size-4 accent-[#6CAE75]"
             />
-            کل موجودی واقعی
+            کل موجودی سریالی
           </label>
         );
       },
@@ -516,7 +518,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
                   </div>
                   <div className="flex flex-wrap items-center gap-3 text-xs text-[#536275]">
                     <span>
-                      موجودی واقعی:{" "}
+                      موجودی سریالی:{" "}
                       <strong className="text-[#1F3A5F]">
                         {formatNumber(totalRealQuantity)}
                       </strong>
@@ -555,6 +557,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
                     </div>
                     {visibleRows.length ? (
                       <DataTable
+              pageSize={50}
                         columns={columns}
                         rows={visibleRows}
                         rowKey={(row) => row.objectId}

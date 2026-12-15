@@ -242,6 +242,19 @@ export function mapProductOrderOptionDto(dto: unknown): Product {
     availableSalesQuantity: availableForSale,
     hasAvailableSalesQuantity,
     inventorySource: "order_options",
+    inventorySnapshots: Array.isArray(record.inventorySnapshots) ? record.inventorySnapshots.map((value) => {
+      const stock = toRecord(value);
+      return {
+        stockObjectId: toStringValue(stock.stockObjectId),
+        stockTitle: toStringValue(stock.stockTitle),
+        realQuantity: toNumberValue(stock.realQuantity),
+        reservedQuantity: toNumberValue(stock.reservedQuantity),
+        availableForSale: toNumberValue(stock.availableForSale),
+        sepidarQuantity: stock.sepidarQuantity == null ? null : toNumberValue(stock.sepidarQuantity),
+        sepidarSyncedAt: toNullableString(stock.sepidarSyncedAt),
+        sepidarFiscalYearRef: stock.sepidarFiscalYearRef == null ? null : toNumberValue(stock.sepidarFiscalYearRef),
+      };
+    }) : [],
     availableStocks: Array.isArray(record.availableStocks)
       ? record.availableStocks.map((value) => {
           const stock = toRecord(value);

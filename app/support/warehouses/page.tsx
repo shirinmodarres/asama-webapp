@@ -1,5 +1,7 @@
 "use client";
 
+import { SepidarSnapshotQuantity, SepidarSnapshotDifference } from "@/components/warehouse/sepidar-snapshot";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeftRight, Eye, RefreshCw, Search, X } from "lucide-react";
@@ -57,10 +59,9 @@ export default function SupportWarehousesPage() {
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return stocks.filter(
-      (stock) =>
-        !query ||
+      (stock) => stock.isActive && (!query ||
         stock.title.toLowerCase().includes(query) ||
-        (stock.code ?? "").toLowerCase().includes(query),
+        (stock.code ?? "").toLowerCase().includes(query)),
     );
   }, [search, stocks]);
 
@@ -90,9 +91,11 @@ export default function SupportWarehousesPage() {
     { key: "title", header: "نام انبار", render: (row) => row.title || "-" },
     {
       key: "real",
-      header: "موجودی واقعی",
+      header: "موجودی سریالی",
       render: (row) => formatNumber(row.realInventoryCount),
     },
+    { key: "sepidar", header: "موجودی سپیدار", render: (row) => <SepidarSnapshotQuantity snapshot={{ ...row, realQuantity: row.realInventoryCount, sepidarQuantity: row.sepidarQuantity ?? null, sepidarSyncedAt: row.sepidarSyncedAt ?? null }} aggregate /> },
+    { key: "difference", header: "مغایرت موجودی", render: (row) => <SepidarSnapshotDifference snapshot={{ ...row, realQuantity: row.realInventoryCount, sepidarQuantity: row.sepidarQuantity ?? null, sepidarSyncedAt: row.sepidarSyncedAt ?? null }} aggregate /> },
     {
       key: "sales",
       header: "موجودی فروش",
@@ -119,7 +122,7 @@ export default function SupportWarehousesPage() {
     },
     {
       key: "synced-at",
-      header: "آخرین همگام‌سازی",
+      header: "آخرین همگام‌سازی فهرست انبارها",
       render: (row) =>
         row.lastSepidarSyncAt ? formatDateTime(row.lastSepidarSyncAt) : "-",
     },
@@ -204,6 +207,7 @@ export default function SupportWarehousesPage() {
         />
       ) : rows.length ? (
         <DataTable
+              pageSize={50}
           columns={columns}
           rows={rows}
           rowKey={(row) => row.objectId}

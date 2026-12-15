@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
+import { ProductInventorySnapshots } from "@/components/warehouse/product-inventory-snapshots";
 import type { DataTableColumn } from "@/components/shared/data-table";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -24,9 +25,10 @@ const ALL = "__all";
 
 interface AssignedProductsPageProps {
   role?: Extract<RoleKey, "expert" | "naja">;
+  inventoryView?: boolean;
 }
 
-export function AssignedProductsPage({ role = "expert" }: AssignedProductsPageProps) {
+export function AssignedProductsPage({ role = "expert", inventoryView = false }: AssignedProductsPageProps) {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedCustomerId, setSelectedCustomerId] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
@@ -164,17 +166,22 @@ export function AssignedProductsPage({ role = "expert" }: AssignedProductsPagePr
     { key: "price-list", header: "لیست قیمت", render: (row) => row.priceListTitle || row.priceListId || "-" },
     { key: "price", header: "قیمت", render: (row) => formatCurrency(row.unitPrice) },
     {
+      key: "inventory-snapshots",
+      header: "موجودی انبارهای مجاز",
+      render: (row) => <ProductInventorySnapshots rows={row.inventorySnapshots || []} />,
+    },
+    {
       key: "sales-stock",
-      header: "موجودی فروش",
+      header: "موجودی قابل فروش",
       render: (row) => formatNumber(row.availableForSale),
     },
   ];
 
   return (
-    <DashboardLayout role={role} title="کالاها و قیمت‌ها">
+    <DashboardLayout role={role} title={inventoryView ? "موجودی کالا" : "کالاها و قیمت‌ها"}>
       <SectionHeader
-        title="کالاها و قیمت‌ها"
-        description="کالاهای قابل فروش بر اساس مشتری و لیست‌های قیمت اختصاص‌یافته"
+        title={inventoryView ? "موجودی کالاهای مجاز" : "کالاها و قیمت‌ها"}
+        description={inventoryView ? "موجودی انبارهای مجاز بر اساس مشتری و لیست قیمت اختصاص‌یافته" : "کالاهای قابل فروش بر اساس مشتری و لیست‌های قیمت اختصاص‌یافته"}
       />
       {error ? <InlineErrorMessage message={error} /> : null}
       {isLoadingCustomers ? (
@@ -222,6 +229,7 @@ export function AssignedProductsPage({ role = "expert" }: AssignedProductsPagePr
             <LoadingState title="در حال دریافت کالاها" />
           ) : filteredProducts.length ? (
             <DataTable
+              pageSize={50}
               columns={columns}
               rows={filteredProducts}
               rowKey={(row) => row.objectId}

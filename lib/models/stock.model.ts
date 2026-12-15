@@ -7,6 +7,13 @@ export interface SepidarStock {
   isActive: boolean;
   isZagros: boolean;
   realInventoryCount: number;
+  sepidarQuantity?: number | null;
+  sepidarSyncedAt?: string | null;
+  sepidarFiscalYearRef?: number | null;
+  sepidarDiscrepancy?: number | null;
+  sepidarSyncedProductCount?: number;
+  sepidarTotalProductCount?: number;
+  sepidarMixedFiscalYears?: boolean;
   salesInventoryCount: number;
   reservedInventoryCount: number;
   availableSalesInventoryCount: number;
