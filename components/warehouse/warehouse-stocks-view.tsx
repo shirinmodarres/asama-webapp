@@ -21,6 +21,7 @@ import { formatDateTime, formatNumber } from "@/lib/expert/utils";
 import type { WarehouseStockUnitSummary } from "@/lib/models/warehouse.model";
 import { listWarehouseStocksWithUnits } from "@/lib/services/warehouse.service";
 import { formatFaDigits } from "@/lib/utils/number-format";
+import { activeWarehouses } from "@/lib/utils/active-warehouses";
 
 interface WarehouseStocksViewProps {
   role: Extract<PanelRoleKey, "support" | "manager" | "warehouse">;
@@ -39,7 +40,7 @@ export function WarehouseStocksView({ role, basePath }: WarehouseStocksViewProps
     setIsLoading(true);
     setError("");
     try {
-      setRows(await listWarehouseStocksWithUnits(query));
+      setRows(activeWarehouses(await listWarehouseStocksWithUnits(query)));
     } catch (loadError) {
       setError(getErrorMessage(loadError));
     } finally {

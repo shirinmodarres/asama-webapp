@@ -18,6 +18,7 @@ import type { ProductStockInventory, SepidarStock } from "@/lib/models/stock.mod
 import { listStocks } from "@/lib/services/stock.service";
 import { listWarehouseInventory } from "@/lib/services/warehouse.service";
 import { formatFaDigits } from "@/lib/utils/number-format";
+import { activeWarehouses } from "@/lib/utils/active-warehouses";
 
 interface StockInventoryViewProps {
   role: Extract<PanelRoleKey, "warehouse" | "manager">;
@@ -60,7 +61,7 @@ export function StockInventoryView({
 
   const rows = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return stocks.filter(
+    return activeWarehouses(stocks).filter(
       (row) =>
         !query ||
         row.title.toLowerCase().includes(query) ||

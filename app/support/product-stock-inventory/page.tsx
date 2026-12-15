@@ -287,7 +287,7 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
       setSyncReport(result);
       const refreshed = await listProductStockInventory();
       setRows(refreshed);
-      setMessage(`همگام‌سازی انجام شد: ${formatNumber(result.updated.length)} به‌روزرسانی، ${formatNumber(result.unchanged.length)} بدون تغییر، ${formatNumber(result.ambiguous.length)} مبهم، ${formatNumber(result.unmapped.length)} بدون تطبیق، ${formatNumber(result.negative.length)} منفی.`);
+      setMessage(`همگام‌سازی انجام شد: ${formatNumber(result.created?.length ?? 0)} رکورد جدید، ${formatNumber(result.updated.length)} به‌روزرسانی، ${formatNumber(result.unchanged.length)} بدون تغییر، ${formatNumber(result.ambiguous.length)} مبهم، ${formatNumber(result.unmapped.length)} بدون تطبیق، ${formatNumber(result.negative.length)} منفی.`);
     } catch (syncError) {
       setError(getErrorMessage(syncError));
     } finally {
@@ -337,12 +337,12 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     {
       key: "sepidar",
       header: "موجودی سپیدار",
-      render: (row) => row.sepidarQuantity === null ? "همگام‌سازی نشده" : <div><div>{formatNumber(row.sepidarQuantity)}</div><div className="mt-1 text-xs text-[#64748B]">{row.sepidarSyncedAt ? `آخرین همگام‌سازی: ${formatDateTime(row.sepidarSyncedAt)}` : "زمان همگام‌سازی نامشخص"}</div></div>,
+      render: (row) => row.sepidarQuantity === null ? "" : <div><div>{formatNumber(row.sepidarQuantity)}</div><div className="mt-1 text-xs text-[#64748B]">{row.sepidarSyncedAt ? `آخرین همگام‌سازی: ${formatDateTime(row.sepidarSyncedAt)}` : "زمان همگام‌سازی نامشخص"}</div></div>,
     },
     {
       key: "discrepancy",
       header: "مغایرت موجودی",
-      render: (row) => row.sepidarQuantity === null ? "همگام‌سازی نشده" : <span className={row.sepidarQuantity - row.realQuantity !== 0 ? "font-bold text-[#B42318]" : undefined}>{formatNumber(row.sepidarQuantity - row.realQuantity)}</span>,
+      render: (row) => row.sepidarQuantity === null ? "" : <span className={row.sepidarQuantity - row.realQuantity !== 0 ? "font-bold text-[#B42318]" : undefined}>{formatNumber(row.sepidarQuantity - row.realQuantity)}</span>,
     },
     {
       key: "sales",

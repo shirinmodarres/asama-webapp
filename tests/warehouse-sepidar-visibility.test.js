@@ -18,8 +18,8 @@ const { SepidarSnapshotQuantity, SepidarSnapshotDifference } = moduleData.export
 
 test('rendered snapshot distinguishes unsynced from zero and highlights discrepancy', () => {
   const missing = { sepidarQuantity: null, sepidarSyncedAt: null, realQuantity: 4 };
-  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: missing })), /همگام‌سازی نشده/);
-  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: missing })), /همگام‌سازی نشده/);
+  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: missing })), /aria-label="مقدار جاری سپیدار موجود نیست"/);
+  assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: missing })), /aria-label="مقدار جاری سپیدار موجود نیست"/);
   const zero = { sepidarQuantity: 0, sepidarSyncedAt: '2026-01-01', realQuantity: 4 };
   assert.match(renderToStaticMarkup(React.createElement(SepidarSnapshotQuantity, { snapshot: zero })), /0.*2026-01-01/);
   const difference = renderToStaticMarkup(React.createElement(SepidarSnapshotDifference, { snapshot: zero }));
@@ -63,4 +63,14 @@ test('support and manager can reach the manual sync action; warehouse cannot', (
   assert.match(page, /همگام‌سازی موجودی سپیدار/);
   const supportPage = fs.readFileSync('app/support/product-stock-inventory/page.tsx', 'utf8');
   assert.match(supportPage, /role === "manager" \|\| role === "support"/);
+});
+
+
+test('active stock list includes Etka and warehouses without serial inventory', () => {
+  const source = fs.readFileSync('lib/utils/active-warehouses.ts', 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const result = { exports: {} };
+  vm.runInThisContext(`(function(module, exports) { ${compiled}\n})`)(result, result.exports);
+  const stocks = [{ title: 'Etka', isActive: true, totalUnitCount: 0 }, { title: 'inactive', isActive: false, totalUnitCount: 1 }, { title: 'other', isActive: true, totalUnitCount: 3 }];
+  assert.deepEqual(result.exports.activeWarehouses(stocks).map((stock) => stock.title), ['Etka', 'other']);
 });
