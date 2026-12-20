@@ -40,6 +40,7 @@ import {
   validateInboundReceipt,
 } from "@/lib/services/warehouse.service";
 import { formatFaDigits, normalizeDigits } from "@/lib/utils/number-format";
+import { splitInboundReceiptGroups } from "./receipt-batches";
 import {
   extractDuplicateDetails,
   extractValidationFieldErrors,
@@ -568,25 +569,41 @@ export default function WarehouseInboundPage() {
     }
 
     setIsSubmitting(true);
+    const batches = splitInboundReceiptGroups(receiptGroups);
+    let currentBatch = receiptGroups;
+    const completedCodes: string[] = [];
+    let remainingGroups = receiptGroups;
+    const itemsFor = (batch: ReceiptGroupDraft[]) => batch.map((group) => ({
+      productObjectId: group.productObjectId,
+      units: group.units.map((unit) => ({
+        productObjectId: group.productObjectId,
+        productIdentifier: normalizeDigits(unit.productIdentifier.trim()),
+        serialNumber: normalizeDigits(unit.serialNumber.trim()),
+        trackingCode: normalizeDigits(unit.trackingCode.trim()),
+      })),
+    }));
     try {
-      const receipt = await createInboundReceipt({
-        stockObjectId: selectedStockId,
-        items: receiptGroups.map((group) => ({
-          productObjectId: group.productObjectId,
-          units: group.units.map((unit) => ({
-            productObjectId: group.productObjectId,
-            productIdentifier: normalizeDigits(unit.productIdentifier.trim()),
-            serialNumber: normalizeDigits(unit.serialNumber.trim()),
-            trackingCode: normalizeDigits(unit.trackingCode.trim()),
-          })),
-        })),
-        notes: notes.trim() || undefined,
-        supplierName: supplierName.trim() || undefined,
-        createdByName: getStoredCurrentUser()?.fullName ?? undefined,
-      });
-      setMessage(
-        `رسید ورود ${formatFaDigits(receipt.receiptCode)} در ${receipt.stockTitle || "انبار انتخاب‌شده"} ثبت شد.`,
-      );
+      if (batches.length > 1) {
+        await validateInboundReceipt({ stockObjectId: selectedStockId, items: itemsFor(receiptGroups) });
+      }
+      for (const batch of batches) {
+        currentBatch = batch;
+        const receipt = await createInboundReceipt({
+          stockObjectId: selectedStockId,
+          items: itemsFor(batch),
+          notes: notes.trim() || undefined,
+          supplierName: supplierName.trim() || undefined,
+          createdByName: getStoredCurrentUser()?.fullName ?? undefined,
+        });
+        completedCodes.push(receipt.receiptCode);
+        const savedIds = new Set(batch.flatMap((group) => group.units.map((unit) => unit.rowId)));
+        remainingGroups = remainingGroups.map((group) => ({ ...group, units: group.units.filter((unit) => !savedIds.has(unit.rowId)) })).filter((group) => group.units.length > 0);
+        if (remainingGroups.length) {
+          writeInboundReceiptDraft({ groups: remainingGroups, selectedStockId, notes, supplierName });
+          setGroups(remainingGroups);
+        }
+      }
+      setMessage(`رسیدهای ورود ثبت شدند: ${completedCodes.map(formatFaDigits).join("، ")}`);
       window.localStorage.removeItem(INBOUND_RECEIPT_DRAFT_KEY);
       setDraftMessage("");
       skipNextDraftSaveRef.current = true;
@@ -609,17 +626,18 @@ export default function WarehouseInboundPage() {
       if (validationErrors.length) {
         const nextFieldErrors = buildInboundFieldErrors(
           validationErrors,
-          receiptGroups,
+          currentBatch,
         );
         setFieldErrors(nextFieldErrors);
         setGroupErrors(
-          buildInboundGroupErrors(validationErrors, receiptGroups),
+          buildInboundGroupErrors(validationErrors, currentBatch),
         );
-        setError("");
-        focusFirstInboundFieldError(receiptGroups, nextFieldErrors);
+        setError(completedCodes.length ? `رسیدهای ثبت‌شده: ${completedCodes.map(formatFaDigits).join("، ")}. سایر ردیف‌ها ثبت نشده‌اند.` : "");
+        focusFirstInboundFieldError(currentBatch, nextFieldErrors);
         return;
       }
-      setError(formatInboundSubmitError(submitError));
+      const completed = completedCodes.length ? `رسیدهای ثبت‌شده: ${completedCodes.map(formatFaDigits).join("، ")}. ` : "";
+      setError(`${completed}ثبت متوقف شد. پیش از تلاش مجدد، وضعیت آخرین درخواست را در فهرست رسیدها بررسی کنید. ${formatInboundSubmitError(submitError)}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -1091,10 +1109,14 @@ export default function WarehouseInboundPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="max-h-[55vh] space-y-3 overflow-y-auto text-sm">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <InfoItem
                 label="تعداد ردیف"
                 value={formatNumber(multiImportPreview?.totalRows || 0)}
+              />
+              <InfoItem
+                label="تعداد رسید (حداکثر ۲۰۰ ردیف)"
+                value={formatNumber(Math.ceil((multiImportPreview?.totalRows || 0) / 200))}
               />
               <InfoItem
                 label="تعداد کالا"
