@@ -133,11 +133,3 @@ export type UpdateProductPayload = Partial<
   Omit<CreateProductPayload, "id" | "totalStock">
 >;
 
-export interface UpdateProductStockPayload {
-  inventoryScope?: "normal" | "naja";
-  changeType?: "increase" | "decrease";
-  amount?: number;
-  totalStock?: number;
-  salesStock?: number;
-  notes?: string;
-}

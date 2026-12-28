@@ -12,7 +12,6 @@ import type {
   Product,
   SepidarProductSyncSummary,
   UpdateProductPayload,
-  UpdateProductStockPayload,
 } from "@/lib/models/product.model";
 import {
   normalizeDigits,
@@ -235,28 +234,6 @@ export async function updateProduct(
   return mapProductDto(data);
 }
 
-export async function updateProductStock(
-  objectId: string,
-  payload: UpdateProductStockPayload,
-): Promise<Product> {
-  const data = await httpClient.patch<unknown>(
-    `/api/products/${objectId}/stock`,
-    normalizeStockPayload(payload),
-  );
-  return mapProductDto(data);
-}
-
-export async function updateProductNajaStock(
-  objectId: string,
-  payload: UpdateProductStockPayload,
-): Promise<Product> {
-  const data = await httpClient.patch<unknown>(
-    `/api/products/${objectId}/naja-stock`,
-    normalizeStockPayload(payload),
-  );
-  return mapProductDto(data);
-}
-
 export async function syncProductsFromSepidar(): Promise<SepidarProductSyncSummary> {
   const data = await httpClient.post<unknown>(
     "/api/integrations/sepidar/sync/items",
@@ -277,22 +254,6 @@ function normalizeProductPayload(
     id: payload.id ? normalizeDigits(payload.id) : payload.id,
     unitPrice:
       payload.unitPrice !== undefined ? toNumber(payload.unitPrice) : undefined,
-    totalStock,
-    salesStock,
-  };
-}
-
-function normalizeStockPayload(
-  payload: UpdateProductStockPayload,
-): Record<string, unknown> {
-  const totalStock =
-    payload.totalStock !== undefined ? toNumber(payload.totalStock) : undefined;
-  const salesStock =
-    payload.salesStock !== undefined ? toNumber(payload.salesStock) : totalStock;
-
-  return {
-    ...payload,
-    amount: payload.amount !== undefined ? toNumber(payload.amount) : undefined,
     totalStock,
     salesStock,
   };

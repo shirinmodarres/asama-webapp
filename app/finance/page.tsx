@@ -13,7 +13,8 @@ export default function DashboardPage() {
       ]}
       actions={[
         { href: "/finance/financial-approvals", title: "بررسی مالی سفارش‌ها", description: "سفارش‌های در انتظار بررسی و اصلاح", icon: "file-check" },
-        { href: "/accounting/internal-invoices", title: "فاکتورهای داخلی", description: "بررسی و ثبت فاکتورها", icon: "file-text" }
+        { href: "/accounting/internal-invoices", title: "فاکتورهای داخلی", description: "بررسی و ثبت فاکتورها", icon: "file-text" },
+        { href: "/accounting/transfer-slips", title: "حواله‌های انتقال", description: "انتقال‌های در انتظار ثبت در سپیدار", icon: "truck" }
       ]}
     />
   );

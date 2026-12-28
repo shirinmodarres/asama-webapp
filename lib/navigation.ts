@@ -223,6 +223,12 @@ export const sidebarByRole: Record<PanelRoleKey, SidebarItem[]> = {
       icon: "file-check",
       description: "آماده ثبت در حسابداری",
     },
+    {
+      label: "حواله‌های انتقال",
+      href: "/accounting/transfer-slips",
+      icon: "truck",
+      description: "در انتظار ثبت در سپیدار",
+    },
   ],
   "finance-control": [
     {

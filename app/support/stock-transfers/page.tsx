@@ -163,9 +163,9 @@ export default function SupportStockTransfersPage() {
       normalizedQuantity > 0 &&
       sourceStockId &&
       !isLoadingInventory &&
-      nextTotalQuantity > (sourceInventory?.realQuantity ?? 0)
+      nextTotalQuantity > (sourceInventory?.availableForSale ?? 0)
     ) {
-      nextErrors.quantity = "تعداد انتقال نمی‌تواند بیشتر از موجودی واقعی مبدأ باشد.";
+      nextErrors.quantity = "تعداد انتقال نمی‌تواند بیشتر از موجودی قابل فروش مبدأ باشد.";
     }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
@@ -313,10 +313,12 @@ export default function SupportStockTransfersPage() {
                 <FieldError message={fieldErrors.sourceStockId} />
                 {productId && sourceStockId ? (
                   <p className="text-xs text-[#6B7280]">
-                    موجودی واقعی مبدأ:{" "}
+                    موجودی قابل فروش مبدأ:{" "}
                     {isLoadingInventory
                       ? "در حال دریافت..."
-                      : formatNumber(sourceInventory?.realQuantity ?? 0)}
+                      : formatNumber(sourceInventory?.availableForSale ?? 0)}
+                    {" • "}موجودی سریالی:{" "}
+                    {isLoadingInventory ? "…" : formatNumber(sourceInventory?.realQuantity ?? 0)}
                   </p>
                 ) : null}
               </label>

@@ -3,6 +3,8 @@ export interface FulfillmentProduct {
   productName: string | null;
   productSku: string | null;
   orderedQuantity: number;
+  /** Will not ship: its exit slip was cancelled or the rest was closed. */
+  cancelledQuantity?: number;
   fulfilledQuantity: number;
   dispatchedQuantity: number;
   deliveredQuantity: number;

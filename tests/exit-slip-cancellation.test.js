@@ -19,3 +19,11 @@ test("slip status labels", () => {
   assert.equal(exitSlipStatusLabel(slip({ deliveryConfirmed: true })), "تحویل تأییدشده");
   assert.equal(exitSlipStatusLabel(slip({ status: "cancelled" })), "ابطال‌شده");
 });
+
+test("the unshipped rest can be closed only on a partly shipped, non-NAJA order", () => {
+  const { canCloseOrderRemaining } = require("../lib/domain/exit-slip-cancellation");
+  assert.equal(canCloseOrderRemaining({ orderType: "normal", warehouseStatus: "partialDispatch" }), true);
+  assert.equal(canCloseOrderRemaining({ orderType: "store", warehouseStatus: "partialDispatch" }), true);
+  assert.equal(canCloseOrderRemaining({ orderType: "naja", warehouseStatus: "partialDispatch" }), false);
+  assert.equal(canCloseOrderRemaining({ orderType: "normal", warehouseStatus: "dispatchIssued" }), false);
+});

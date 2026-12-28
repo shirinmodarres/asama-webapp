@@ -375,6 +375,13 @@ export interface FinancialReturnPayload {
   reason?: string;
 }
 
+// Sales manager: the unshipped rest of a partly shipped order will not ship;
+// its reservation is released for sale.
+export async function closeOrderRemaining(objectId: string, reason: string): Promise<Order> {
+  const data = await httpClient.post<unknown>(`/api/orders/${objectId}/close-remaining`, { reason: reason.trim() });
+  return mapOrderDto(data);
+}
+
 export async function approveFinancialOrder(
   objectId: string,
   payload?: FinancialApprovalPayload,

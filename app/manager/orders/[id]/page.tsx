@@ -706,9 +706,9 @@ export default function ManagerOrderReviewPage() {
       <OrderExitSlipsCard
         order={order}
         canCancel={isSalesManagerUser}
-        onChanged={() => {
+        onChanged={(successMessage) => {
           setMessageType("success");
-          setMessage("حواله ابطال شد و کالاها به موجودی برگشتند.");
+          setMessage(successMessage);
           void getOrder(order.objectId)
             .then((freshOrder) => setOrder(freshOrder))
             .catch(() => undefined);

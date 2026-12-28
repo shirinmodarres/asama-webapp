@@ -58,6 +58,7 @@ const productColumns: DataTableColumn<FulfillmentProduct>[] = [
     ),
   },
   { key: "ordered", header: "سفارش‌شده", render: (row) => formatFaNumber(row.orderedQuantity) },
+  { key: "cancelled", header: "لغوشده", render: (row) => formatFaNumber(row.cancelledQuantity ?? 0) },
   { key: "dispatched", header: "خارج‌شده", render: (row) => formatFaNumber(row.dispatchedQuantity) },
   { key: "delivered", header: "تحویل تأییدشده", render: (row) => formatFaNumber(row.deliveredQuantity) },
   { key: "fulfilled", header: "تأمین‌شده", render: (row) => formatFaNumber(row.fulfilledQuantity) },
