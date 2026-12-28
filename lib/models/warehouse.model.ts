@@ -262,6 +262,10 @@ export interface ExitSlip {
   deliveryLink: string | null;
   pdfUrl: string | null;
   deliveryCode: string | null;
+  status: string;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
   deliveryConfirmed: boolean;
   deliveryConfirmedAt: string | null;
   deliveryConfirmedByPhone: string | null;

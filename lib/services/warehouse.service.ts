@@ -475,6 +475,17 @@ export async function confirmDelivery(
   return hydrateExitSlipOrder(delivery);
 }
 
+export async function cancelExitSlip(
+  exitSlipObjectId: string,
+  reason: string,
+): Promise<ExitSlip> {
+  const data = await httpClient.post<unknown>(
+    `/api/exit-slips/${exitSlipObjectId}/cancel`,
+    { reason: reason.trim() },
+  );
+  return mapExitSlipDto(data);
+}
+
 export async function confirmExitSlipDelivery(
   exitSlipObjectId: string,
 ): Promise<ExitSlip> {

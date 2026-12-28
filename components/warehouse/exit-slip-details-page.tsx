@@ -136,6 +136,12 @@ export function ExitSlipDetailsPage({ role }: { role: "warehouse" | "store-exper
               حواله خروج صادر شد و پیامک تأیید دریافت برای گیرنده ثبت/ارسال شد.
             </div>
           ) : null}
+          {slip.status === "cancelled" ? (
+            <div role="status" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] p-3 text-sm text-[#B91C1C]">
+              این حواله ابطال شده و کالاهای آن به موجودی برگشته‌اند.
+              {slip.cancelReason ? ` علت: ${slip.cancelReason}` : ""}
+            </div>
+          ) : null}
           {copyMessage ? (
             <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-3 text-sm text-[#1D4ED8]">
               {copyMessage}

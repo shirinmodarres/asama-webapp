@@ -210,6 +210,7 @@ export interface Order {
   exitSlipObjectId: string | null;
   exitSlipNumber: string | null;
   exitSlipIssuedAt: string | null;
+  exitSlips: OrderExitSlipSummary[];
   internalInvoiceObjectId: string | null;
   internalInvoiceNumber: string | null;
   modCenterInvoiceObjectId: string | null;
@@ -311,3 +312,14 @@ export interface OrderApprovalResult {
 export type StopShipmentPayload = LockShipmentPayload;
 
 export type ReleaseShipmentPayload = UnlockShipmentPayload;
+
+export interface OrderExitSlipSummary {
+  objectId: string;
+  slipCode: string;
+  status: string;
+  issuedAt: string | null;
+  deliveryConfirmed: boolean;
+  cancelledAt: string | null;
+  cancelledByName: string | null;
+  cancelReason: string | null;
+}

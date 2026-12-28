@@ -493,6 +493,19 @@ export function mapOrderDto(dto: unknown): Order {
     exitSlipObjectId: toNullableString(record.exitSlipObjectId),
     exitSlipNumber: toNullableString(record.exitSlipNumber),
     exitSlipIssuedAt: toNullableString(record.exitSlipIssuedAt),
+    exitSlips: toArray(record.exitSlips).map((value) => {
+      const slip = toRecord(value);
+      return {
+        objectId: toStringValue(slip.objectId ?? slip.id),
+        slipCode: normalizeDigits(toStringValue(slip.slipCode ?? slip.exitSlipNumber)),
+        status: toStringValue(slip.status) || "issued",
+        issuedAt: toNullableString(slip.issuedAt),
+        deliveryConfirmed: slip.deliveryConfirmed === true,
+        cancelledAt: toNullableString(slip.cancelledAt),
+        cancelledByName: toNullableString(slip.cancelledByName),
+        cancelReason: toNullableString(slip.cancelReason),
+      };
+    }).filter((slip) => slip.objectId),
     internalInvoiceObjectId: toNullableString(record.internalInvoiceObjectId),
     internalInvoiceNumber: toNullableString(record.internalInvoiceNumber),
     modCenterInvoiceObjectId: toNullableString(record.modCenterInvoiceObjectId),

@@ -387,6 +387,10 @@ export function mapExitSlipDto(dto: unknown): ExitSlip {
     deliveryCode: source.deliveryCode
       ? normalizeDigits(toStringValue(source.deliveryCode))
       : null,
+    status: toStringValue(source.status) || "issued",
+    cancelledAt: toNullableString(source.cancelledAt),
+    cancelledByName: toNullableString(source.cancelledByName),
+    cancelReason: toNullableString(source.cancelReason),
     deliveryConfirmed: toBooleanValue(source.deliveryConfirmed),
     deliveryConfirmedAt: toNullableString(source.deliveryConfirmedAt),
     deliveryConfirmedByPhone: source.deliveryConfirmedByPhone

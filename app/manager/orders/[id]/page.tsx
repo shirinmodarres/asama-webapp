@@ -1,6 +1,7 @@
 "use client";
 
 import { OrderFulfillmentSummary } from "@/components/orders/order-fulfillment-summary";
+import { OrderExitSlipsCard } from "@/components/orders/order-exit-slips-card";
 import { showOrderFulfillment } from "@/lib/domain/order-fulfillment-visibility";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
@@ -702,6 +703,17 @@ export default function ManagerOrderReviewPage() {
       {showOrderFulfillment(order) ? (
             <OrderFulfillmentSummary orderId={order.objectId} revision={order.updatedAt} />
           ) : null}
+      <OrderExitSlipsCard
+        order={order}
+        canCancel={isSalesManagerUser}
+        onChanged={() => {
+          setMessageType("success");
+          setMessage("حواله ابطال شد و کالاها به موجودی برگشتند.");
+          void getOrder(order.objectId)
+            .then((freshOrder) => setOrder(freshOrder))
+            .catch(() => undefined);
+        }}
+      />
       <section className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           <div className="rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
