@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, Save, Search } from "lucide-react";
+import { Save, Search } from "lucide-react";
 import { SepidarSnapshotQuantity, SepidarSnapshotDifference } from "@/components/warehouse/sepidar-snapshot";
 import { SepidarSyncReport } from "@/components/warehouse/sepidar-sync-report";
 import { DashboardLayout } from "@/components/dashboard/dashboard-layout";
@@ -13,7 +13,9 @@ import { LoadingState } from "@/components/shared/loading-state";
 import { SectionHeader } from "@/components/shared/section-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/lib/api/api-error";
 import { formatNumber } from "@/lib/expert/utils";
 import type {
@@ -297,44 +299,29 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
     }
   };
 
+  const isLive = rows.some((row) => row.sepidarSource);
+  const sepidarStatus = sepidarSourceStatus(rows);
+  const fullStockLabel = isLive ? "کل موجودی سپیدار" : "کل موجودی سریالی";
+
   const columns: DataTableColumn<ProductStockInventory>[] = [
     {
       key: "product",
       header: "کالا",
-      cellClassName: "min-w-[260px]",
+      cellClassName: "min-w-[240px]",
       render: (row) => {
         const isEdited = isSalesQuantityEdited(row) || isUseFullEdited(row);
         return (
-          <div
-            className={
-              isEdited ? "rounded-xl bg-[#FFF8E8] px-3 py-2" : undefined
-            }
-          >
-            <div className="flex items-center gap-2">
-              <p className="font-semibold text-[#1F3A5F]">
-                {row.productName || "-"}
-              </p>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="font-semibold text-[#102034]">{row.productName || "-"}</p>
               {isEdited ? <Badge variant="warning">تغییر یافته</Badge> : null}
             </div>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              {formatFaDigits(row.productSku || "-")}
-            </p>
-            <p className="mt-1 text-xs text-[#6B7280]">
-              برند: {getBrandLabel(row)}
+            <p className="mt-1 text-xs text-[#64748B]">
+              {formatFaDigits(row.productSku || "-")} · {getBrandLabel(row)}
             </p>
           </div>
         );
       },
-    },
-    {
-      key: "brand",
-      header: "برند",
-      render: (row) => getBrandLabel(row),
-    },
-    {
-      key: "real",
-      header: "موجودی سریالی",
-      render: (row) => formatNumber(row.realQuantity),
     },
     {
       key: "sepidar",
@@ -342,24 +329,30 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
       render: (row) => <SepidarSnapshotQuantity snapshot={row} />,
     },
     {
+      key: "real",
+      header: "موجودی سریالی",
+      render: (row) => formatNumber(row.realQuantity),
+    },
+    {
       key: "discrepancy",
-      header: "مغایرت موجودی",
+      header: "مغایرت",
       render: (row) => <SepidarSnapshotDifference snapshot={row} />,
     },
     {
       key: "sales",
-      header: "موجودی فروش",
+      header: "سقف فروش",
+      cellClassName: "min-w-[220px]",
       render: (row) => {
         const draft = drafts[row.objectId];
         const useFull = draft?.useFullRealQuantityForSales ?? false;
-        const isEdited = isSalesQuantityEdited(row);
         return (
-          <div className="min-w-[160px] space-y-2">
+          <div className="space-y-2">
             <Input
               inputMode="numeric"
+              aria-label={`سقف فروش ${row.productName}`}
               value={
                 useFull
-                  ? String(row.salesCapacity ?? row.realQuantity)
+                  ? String(row.useFullRealQuantityForSales ? row.salesCapacity : (isLive ? row.sepidarQuantity ?? 0 : row.realQuantity))
                   : (draft?.salesQuantity ?? "")
               }
               onChange={(event) =>
@@ -367,221 +360,208 @@ export function ProductStockInventoryPage({ role }: { role: RoleKey }) {
               }
               disabled={useFull}
               className={
-                isEdited
+                isSalesQuantityEdited(row)
                   ? "border-[#D89A20] bg-[#FFF8E8] focus-visible:ring-[#D89A20]"
                   : undefined
               }
             />
-            {useFull ? (
-              <p className="text-xs leading-6 text-[#2F6B3A]">
-                کل موجودی سریالی این انبار، منهای رزرو، به‌صورت خودکار قابل فروش است.
-              </p>
-            ) : null}
+            <label className={`flex items-center gap-2 text-xs ${isUseFullEdited(row) ? "text-[#9A6C18]" : "text-[#536275]"}`}>
+              <Switch
+                checked={useFull}
+                onCheckedChange={(checked) =>
+                  updateDraft(row.objectId, { useFullRealQuantityForSales: checked })
+                }
+                aria-label={`${fullStockLabel} برای ${row.productName}`}
+              />
+              {fullStockLabel}
+            </label>
           </div>
         );
       },
     },
     {
-      key: "use-full",
-      header: "استفاده کامل",
-      render: (row) => {
-        const isEdited = isUseFullEdited(row);
-        return (
-          <label
-            className={`inline-flex items-center gap-2 rounded-md px-2 py-1 text-xs ${
-              isEdited ? "bg-[#FFF8E8] text-[#7A4B00]" : "text-[#334155]"
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={drafts[row.objectId]?.useFullRealQuantityForSales ?? false}
-              onChange={(event) =>
-                updateDraft(row.objectId, {
-                  useFullRealQuantityForSales: event.target.checked,
-                })
-              }
-              className="size-4 accent-[#6CAE75]"
-            />
-            کل موجودی سریالی
-          </label>
-        );
-      },
+      key: "reserved",
+      header: "رزرو",
+      render: (row) => formatNumber(row.reservedQuantity),
     },
     {
       key: "available",
-      header: "موجودی قابل فروش",
-      render: (row) => formatNumber(row.availableForSale),
+      header: "قابل فروش",
+      render: (row) => (
+        <strong className="text-[#102034]">{formatNumber(row.availableForSale)}</strong>
+      ),
     },
   ];
 
+  const selectedTotals = selectedWarehouse ? warehouseTotals(selectedWarehouse.rows) : null;
+
   return (
     <DashboardLayout role={role} title="موجودی فروش">
-      <SectionHeader
-        title="موجودی فروش بر اساس انبار"
-        description="موجودی فروش هر کالا را برای هر انبار سپیدار مدیریت کنید."
-        actions={(role === "manager" || role === "support") ? <Button type="button" variant="outline" onClick={() => void handleSepidarSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
-      />
-      <div className="sticky top-3 z-20 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white/95 px-4 py-3 shadow-sm backdrop-blur">
-        <div className="text-sm text-[#334155]">
-          {currentWarehouseDirtyRows.length
-            ? `${formatFaDigits(String(currentWarehouseDirtyRows.length))} تغییر ذخیره‌نشده در این انبار`
-            : selectedWarehouse
-              ? "همه تغییرات این انبار ذخیره شده‌اند."
-              : "برای ویرایش موجودی فروش، یک انبار را باز کنید."}
-        </div>
-        <Button
-          type="button"
-          onClick={saveChanges}
-          disabled={!currentWarehouseDirtyRows.length || isSaving}
-        >
-          <Save className="size-4" />
-          {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
-        </Button>
-      </div>
-      {message ? (
-        <div className="asama-banner px-4 py-3 text-sm">{message}</div>
-      ) : null}
-      {error ? <InlineErrorMessage message={error} /> : null}
-      {syncReport ? <SepidarSyncReport report={syncReport} /> : null}
-      {failedUpdates.length ? (
-        <div className="rounded-lg border border-[#F3B4B4] bg-[#FFF1F1] px-4 py-3 text-sm text-[#8A1F1F]">
-          <p className="font-semibold">خطا در برخی ردیف‌ها</p>
-          <ul className="mt-2 space-y-1">
-            {failedUpdates.map((failure, index) => (
-              <li key={`${failure.objectId ?? "missing"}-${index}`}>
-                {failure.objectId || "-"}: {failure.message || failure.code}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {isLoading ? (
-        <LoadingState title="در حال دریافت موجودی کالا و انبار" />
-      ) : rows.length ? (
-        <div className="space-y-3">
-          {warehouseGroups.map((group) => {
-            const isOpen = selectedWarehouse?.key === group.key;
-            const dirtyCount = dirtyCountByWarehouse.get(group.key) ?? 0;
-            const totalRealQuantity = group.rows.reduce(
-              (sum, row) => sum + row.realQuantity,
-              0,
-            );
-            const totalSalesQuantity = group.rows.reduce(
-              (sum, row) => sum + row.salesQuantity,
-              0,
-            );
+      <div className="space-y-5">
+        <SectionHeader
+          title="موجودی فروش و انبار"
+          description="موجودی پایه فروش از سپیدار خوانده می‌شود؛ سقف فروش هر کالا را برای هر انبار تعیین کنید."
+          actions={(role === "manager" || role === "support") ? <Button type="button" variant="outline" onClick={() => void handleSepidarSync()} disabled={isSyncing}>{isSyncing ? "در حال همگام‌سازی..." : "همگام‌سازی موجودی سپیدار"}</Button> : undefined}
+        />
+        {rows.length ? (
+          <Card className="flex flex-wrap items-center gap-3 p-4 text-sm text-[#334155]">
+            <Badge variant={sepidarStatus.variant} dot>{sepidarStatus.label}</Badge>
+            <span className="text-[#64748B]">{sepidarStatus.hint}</span>
+          </Card>
+        ) : null}
+        {message ? <div className="asama-banner px-4 py-3 text-sm">{message}</div> : null}
+        {error ? <InlineErrorMessage message={error} /> : null}
+        {syncReport ? <SepidarSyncReport report={syncReport} /> : null}
+        {failedUpdates.length ? (
+          <Card className="border-[#EBCACA] bg-[#FFF4F4] p-4 text-sm text-[#9C3B3B]">
+            <p className="font-semibold">خطا در برخی ردیف‌ها</p>
+            <ul className="mt-2 space-y-1">
+              {failedUpdates.map((failure, index) => (
+                <li key={`${failure.objectId ?? "missing"}-${index}`}>
+                  {failure.objectId || "-"}: {failure.message || failure.code}
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        {isLoading ? (
+          <LoadingState title="در حال دریافت موجودی کالا و انبار" />
+        ) : rows.length ? (
+          <>
+            <Card className="p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-[#102034]">انبارها</h2>
+                  <p className="mt-1 text-sm text-[#64748B]">یک انبار را انتخاب کنید تا کالاهای آن نمایش داده شود.</p>
+                </div>
+                <Badge variant="neutral">{formatNumber(warehouseGroups.length)} انبار</Badge>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {warehouseGroups.map((group) => {
+                  const selected = selectedWarehouse?.key === group.key;
+                  const dirtyCount = dirtyCountByWarehouse.get(group.key) ?? 0;
+                  const totals = warehouseTotals(group.rows);
+                  return (
+                    <button
+                      key={group.key}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setActiveStockKey((current) => (current === group.key ? "" : group.key));
+                        setSearch("");
+                      }}
+                      className={`rounded-xl border p-4 text-right transition ${selected ? "border-[#21446E] bg-[#F2F7FC] shadow-sm" : "border-[#E5E7EB] bg-white hover:border-[#9DB5CE]"}`}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-[#102034]">{group.title}</span>
+                        <div className="flex items-center gap-2">
+                          {dirtyCount ? <Badge variant="warning">{formatFaDigits(String(dirtyCount))} تغییر</Badge> : null}
+                          <Badge variant={selected ? "brand" : "neutral"}>{formatNumber(group.rows.length)} کالا</Badge>
+                        </div>
+                      </div>
+                      {group.code ? <p className="mt-1 text-xs text-[#64748B]">کد انبار: {formatFaDigits(String(group.code))}</p> : null}
+                      <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                        <span className="rounded-lg bg-[#F7F9FC] px-3 py-2 text-[#64748B]">سپیدار: <strong className="text-[#102034]">{totals.sepidarQuantity == null ? "-" : formatNumber(totals.sepidarQuantity)}</strong></span>
+                        <span className="rounded-lg bg-[#F7F9FC] px-3 py-2 text-[#64748B]">قابل فروش: <strong className="text-[#102034]">{formatNumber(totals.availableForSale)}</strong></span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
 
-            return (
-              <section
-                key={group.key}
-                className={`overflow-hidden rounded-xl border bg-white shadow-sm transition-colors ${
-                  isOpen ? "border-[#CFE3D3]" : "border-[#E5E7EB]"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveStockKey((current) =>
-                      current === group.key ? "" : group.key,
-                    );
-                    setSearch("");
-                  }}
-                  className={`flex w-full flex-col gap-3 px-4 py-4 text-right transition-colors md:flex-row md:items-center md:justify-between ${
-                    isOpen ? "bg-[#F3FAF4]" : "bg-white hover:bg-[#F8FBFD]"
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-semibold text-[#102034]">
-                        {group.title}
-                      </h2>
-                      {group.rows[0] &&
-                      (group.rows[0].brandName || group.rows[0].brandTitle) ? (
-                        <span className="rounded-full bg-[#EEF7F0] px-2 py-0.5 text-xs text-[#2F6B3A]">
-                          {getBrandLabel(group.rows[0])}
-                        </span>
-                      ) : null}
-                      {group.code ? (
-                        <span className="text-xs text-[#64748B]">
-                          {formatFaDigits(String(group.code))}
-                        </span>
-                      ) : null}
-                      {dirtyCount ? (
-                        <Badge variant="warning">
-                          {formatFaDigits(String(dirtyCount))} تغییر
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p className="mt-1 text-xs leading-6 text-[#64748B]">
-                      {formatNumber(group.rows.length)} کالا
-                    </p>
+            {selectedWarehouse && selectedTotals ? (
+              <section className="space-y-4">
+                <Card className="p-5">
+                  <h2 className="mb-4 text-lg font-bold text-[#102034]">خلاصه موجودی {selectedWarehouse.title}</h2>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {([
+                      ["موجودی سپیدار", selectedTotals.sepidarQuantity == null ? "-" : formatNumber(selectedTotals.sepidarQuantity)],
+                      ["موجودی سریالی", formatNumber(selectedTotals.realQuantity)],
+                      ["رزرو شده", formatNumber(selectedTotals.reservedQuantity)],
+                      ["قابل فروش", formatNumber(selectedTotals.availableForSale)],
+                    ] as const).map(([label, value]) => (
+                      <div key={label} className="rounded-xl border border-[#E5E7EB] bg-[#FBFCFE] p-4">
+                        <p className="text-sm text-[#64748B]">{label}</p>
+                        <p className="mt-2 text-2xl font-bold text-[#102034]">{value}</p>
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#536275]">
-                    <span>
-                      موجودی سریالی:{" "}
-                      <strong className="text-[#1F3A5F]">
-                        {formatNumber(totalRealQuantity)}
-                      </strong>
-                    </span>
-                    <span>
-                      موجودی فروش:{" "}
-                      <strong className="text-[#1F3A5F]">
-                        {formatNumber(totalSalesQuantity)}
-                      </strong>
-                    </span>
-                    <ChevronDown
-                      className={`size-4 shrink-0 transition-transform ${
-                        isOpen ? "rotate-180 text-[#6CAE75]" : "text-[#64748B]"
-                      }`}
+                </Card>
+                <Card className="sticky top-3 z-20 flex flex-col gap-3 p-4 md:flex-row md:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#6CAE75]" />
+                    <Input
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="جستجوی نام یا کد کالا"
+                      className="pr-10"
                     />
                   </div>
-                </button>
-
-                {isOpen ? (
-                  <div className="space-y-4 border-t border-[#E5E7EB] bg-[#FBFCFD] p-4">
-                    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                      <div className="text-sm text-[#334155]">
-                        <span className="font-semibold">{group.title}</span>
-                        <span className="mx-2 text-[#94A3B8]">|</span>
-                        {formatNumber(visibleRows.length)} کالا
-                      </div>
-                      <div className="relative w-full md:max-w-md">
-                        <Search className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-[#6CAE75]" />
-                        <Input
-                          value={search}
-                          onChange={(event) => setSearch(event.target.value)}
-                          placeholder="جستجو نام یا کد کالا"
-                          className="pr-10"
-                        />
-                      </div>
-                    </div>
-                    {visibleRows.length ? (
-                      <DataTable
-              pageSize={50}
-                        columns={columns}
-                        rows={visibleRows}
-                        rowKey={(row) => row.objectId}
-                      />
-                    ) : (
-                      <EmptyState
-                        title="کالایی در این انبار پیدا نشد"
-                        description="عبارت جستجو را تغییر دهید یا انبار دیگری انتخاب کنید."
-                      />
-                    )}
-                  </div>
-                ) : null}
+                  <span className="text-sm text-[#64748B]">
+                    {currentWarehouseDirtyRows.length
+                      ? `${formatFaDigits(String(currentWarehouseDirtyRows.length))} تغییر ذخیره‌نشده`
+                      : "همه تغییرات ذخیره شده‌اند"}
+                  </span>
+                  <Button
+                    type="button"
+                    onClick={saveChanges}
+                    disabled={!currentWarehouseDirtyRows.length || isSaving}
+                  >
+                    <Save className="size-4" />
+                    {isSaving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                  </Button>
+                </Card>
+                {visibleRows.length ? (
+                  <DataTable
+                    pageSize={50}
+                    columns={columns}
+                    rows={visibleRows}
+                    rowKey={(row) => row.objectId}
+                  />
+                ) : (
+                  <EmptyState
+                    title="کالایی در این انبار پیدا نشد"
+                    description="عبارت جستجو را تغییر دهید یا انبار دیگری انتخاب کنید."
+                  />
+                )}
               </section>
-            );
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          title="موجودی کالا و انبار ثبت نشده است"
-          description="پس از همگام‌سازی انبارها و ورود کالا، موجودی‌ها اینجا نمایش داده می‌شوند."
-        />
-      )}
+            ) : null}
+          </>
+        ) : (
+          <EmptyState
+            title="موجودی کالا و انبار ثبت نشده است"
+            description="پس از همگام‌سازی انبارها و ورود کالا، موجودی‌ها اینجا نمایش داده می‌شوند."
+          />
+        )}
+      </div>
     </DashboardLayout>
   );
+}
+
+// Totals for one warehouse. The Sepidar total is shown only when every row
+// has a Sepidar value, so a partial sum is never presented as the whole.
+function warehouseTotals(rows: ProductStockInventory[]) {
+  const sum = (pick: (row: ProductStockInventory) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  const allSepidar = rows.length > 0 && rows.every((row) => typeof row.sepidarQuantity === "number");
+  return {
+    sepidarQuantity: allSepidar ? sum((row) => row.sepidarQuantity ?? 0) : null,
+    realQuantity: sum((row) => row.realQuantity),
+    reservedQuantity: sum((row) => row.reservedQuantity),
+    availableForSale: sum((row) => row.availableForSale),
+  };
+}
+
+function sepidarSourceStatus(rows: ProductStockInventory[]): { label: string; hint: string; variant: "success" | "warning" | "neutral" } {
+  const sources = rows.map((row) => row.sepidarSource).filter(Boolean);
+  if (!sources.length) {
+    return { label: "سپیدار: آخرین همگام‌سازی", variant: "neutral", hint: "خواندن زنده سپیدار روشن نیست؛ اعداد سپیدار از آخرین همگام‌سازی دستی هستند و فروش بر پایه موجودی سریالی است." };
+  }
+  const stale = sources.filter((source) => source === "last_known" || source === "unavailable").length;
+  if (stale) {
+    return { label: "سپیدار: بخشی در دسترس نیست", variant: "warning", hint: `برای ${formatNumber(stale)} کالا سپیدار پاسخ نداد و آخرین مقدار خوانده‌شده یا هیچ مقداری نمایش داده می‌شود.` };
+  }
+  return { label: "سپیدار: زنده", variant: "success", hint: "موجودی سپیدار هنگام باز شدن صفحه از سپیدار خوانده شده و پایه فروش است." };
 }
 
 export default function SupportProductStockInventoryPage() {

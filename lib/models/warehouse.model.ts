@@ -147,14 +147,25 @@ export interface WarehouseStockUnitSummary {
   lastSepidarSyncAt: string | null;
 }
 
-export interface WarehouseStockKpis {
+// Sepidar totals over a group of inventory rows (warehouse, brand).
+export interface WarehouseSepidarSummary {
+  sepidarQuantity: number | null;
+  sepidarDiscrepancy: number | null;
+  sepidarSyncedProductCount: number;
+  sepidarTotalProductCount: number;
+  sepidarMixedFiscalYears: boolean;
+  sepidarSyncedAt: string | null;
+  sepidarFiscalYearRef: number | null;
+}
+
+export interface WarehouseStockKpis extends WarehouseSepidarSummary {
   realQuantity: number;
   reservedQuantity: number;
   availableForSale: number;
   exitedQuantity: number;
 }
 
-export interface WarehouseStockBrand {
+export interface WarehouseStockBrand extends WarehouseSepidarSummary {
   brandObjectId: string | null;
   brandName: string;
   productCount: number;

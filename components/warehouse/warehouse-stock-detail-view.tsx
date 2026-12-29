@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Search } from "lucide-react";
 import { SepidarSnapshotDifference, SepidarSnapshotQuantity } from "@/components/warehouse/sepidar-snapshot";
 import { useParams } from "next/navigation";
@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/lib/api/api-error";
 import type { PanelRoleKey } from "@/lib/domain/roles";
 import { formatDateTime, formatNumber } from "@/lib/expert/utils";
@@ -49,6 +50,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
   const [trackingCode, setTrackingCode] = useState("");
   const [trackingUnitsPage, setTrackingUnitsPage] = useState<WarehouseStockProductUnitsPage | null>(null);
   const [isSearchingTrackingCode, setIsSearchingTrackingCode] = useState(false);
+  const [showEmpty, setShowEmpty] = useState(false);
 
   useEffect(() => {
     if (!stockObjectId) return;
@@ -61,7 +63,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
       try {
         const [nextDetail, nextBrands] = await Promise.all([
           getWarehouseStockUnitDetail(stockObjectId),
-          listWarehouseStockBrands(stockObjectId),
+          listWarehouseStockBrands(stockObjectId, showEmpty),
         ]);
         if (!mounted) return;
         setDetail(nextDetail);
@@ -74,7 +76,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
     };
     void load();
     return () => { mounted = false; };
-  }, [stockObjectId]);
+  }, [stockObjectId, showEmpty]);
 
   useEffect(() => {
     if (!selectedBrandId || !stockObjectId) {
@@ -89,7 +91,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
       setExpandedProductId(null);
       setUnitPages({});
       try {
-        const result = await listWarehouseStockBrandProducts(stockObjectId, selectedBrandId);
+        const result = await listWarehouseStockBrandProducts(stockObjectId, selectedBrandId, showEmpty);
         if (!mounted) return;
         setProducts(result.products);
         setBrandKpis(result.kpis);
@@ -101,7 +103,7 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
     };
     void load();
     return () => { mounted = false; };
-  }, [selectedBrandId, stockObjectId]);
+  }, [selectedBrandId, stockObjectId, showEmpty]);
 
   const visibleProducts = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -166,8 +168,8 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
           {trackingUnitsPage || isSearchingTrackingCode ? <div className="mt-4 rounded-xl border border-[#EEF2F6]"><UnitTable unitsPage={trackingUnitsPage || undefined} isLoading={isSearchingTrackingCode} onPageChange={(page) => void searchByTrackingCode(page)} /></div> : null}
         </Card>
         <Card className="p-5">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-[#102034]">برندهای موجود</h2><p className="mt-1 text-sm text-[#64748B]">ابتدا برند را انتخاب کنید تا محصولات همان برند نمایش داده شود.</p></div><Badge variant="neutral">{formatNumber(brands.length)} برند</Badge></div>
-          {brands.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{brands.map((brand) => { const key = brand.brandObjectId || UNBRANDED_KEY; const selected = selectedBrandId === key; return <button key={key} type="button" onClick={() => { setSelectedBrandId(key); setProductPage(1); }} className={`rounded-xl border p-4 text-right transition ${selected ? "border-[#21446E] bg-[#F2F7FC] shadow-sm" : "border-[#E5E7EB] bg-white hover:border-[#9DB5CE]"}`}><div className="flex items-center justify-between gap-3"><span className="font-semibold text-[#102034]">{brand.brandName}</span><Badge variant={selected ? "brand" : "neutral"}>{formatNumber(brand.productCount)} کالا</Badge></div><p className="mt-3 text-sm text-[#64748B]">موجودی سریالی: {formatNumber(brand.realQuantity)}</p></button>; })}</div> : <EmptyState title="برندی در این انبار یافت نشد" description="برای این انبار موجودی محصولی ثبت نشده است." />}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold text-[#102034]">برندهای موجود</h2><p className="mt-1 text-sm text-[#64748B]">ابتدا برند را انتخاب کنید تا محصولات همان برند نمایش داده شود.</p></div><div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2 text-sm text-[#334155]"><Switch checked={showEmpty} onCheckedChange={setShowEmpty} aria-label="نمایش کالاهای بدون موجودی" />نمایش کالاهای بدون موجودی</label><Badge variant="neutral">{formatNumber(brands.length)} برند</Badge></div></div>
+          {brands.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{brands.map((brand) => { const key = brand.brandObjectId || UNBRANDED_KEY; const selected = selectedBrandId === key; return <button key={key} type="button" onClick={() => { setSelectedBrandId(key); setProductPage(1); }} className={`rounded-xl border p-4 text-right transition ${selected ? "border-[#21446E] bg-[#F2F7FC] shadow-sm" : "border-[#E5E7EB] bg-white hover:border-[#9DB5CE]"}`}><div className="flex items-center justify-between gap-3"><span className="font-semibold text-[#102034]">{brand.brandName}</span><Badge variant={selected ? "brand" : "neutral"}>{formatNumber(brand.productCount)} کالا</Badge></div><div className="mt-3 grid grid-cols-2 gap-2 text-sm"><span className="rounded-lg bg-[#F7F9FC] px-3 py-2 text-[#64748B]">سریالی: <strong className="text-[#102034]">{formatNumber(brand.realQuantity)}</strong></span><span className="rounded-lg bg-[#F7F9FC] px-3 py-2 text-[#64748B]">سپیدار: <strong className="text-[#102034]">{brand.sepidarQuantity == null ? "-" : formatNumber(brand.sepidarQuantity)}</strong></span></div></button>; })}</div> : <EmptyState title="برندی در این انبار یافت نشد" description={showEmpty ? "برای این انبار موجودی محصولی ثبت نشده است." : "کالای دارای موجودی در این انبار نیست. برای دیدن کالاهای بدون موجودی، گزینه بالا را روشن کنید."} />}
         </Card>
         {selectedBrandId ? <section className="space-y-4">{brandKpis ? <KpiGrid title="خلاصه موجودی برند" kpis={brandKpis} /> : null}<Card className="p-4"><div className="relative"><Search className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-[#6CAE75]" /><Input value={searchTerm} onChange={(event) => { setSearchTerm(event.target.value); setProductPage(1); }} placeholder="جستجوی نام یا کد کالا" className="pr-10" /></div></Card>{isLoadingProducts ? <LoadingState title="در حال دریافت محصولات برند" /> : productsError ? <PageErrorMessage title="دریافت محصولات انجام نشد" message={productsError} /> : visibleProducts.length ? <div className="space-y-3">{visibleProducts.slice((Math.min(productPage, Math.max(1, Math.ceil(visibleProducts.length / 50))) - 1) * 50, Math.min(productPage, Math.max(1, Math.ceil(visibleProducts.length / 50))) * 50).map((product) => <ProductSummaryCard key={product.productObjectId} product={product} unitsPage={unitPages[product.productObjectId]} isOpen={expandedProductId === product.productObjectId} isLoadingUnits={Boolean(loadingUnits[product.productObjectId])} onToggle={() => void toggleProduct(product)} onPageChange={(page) => void loadUnits(product.productObjectId, page)} />)}{visibleProducts.length > 50 ? <div className="flex justify-between gap-2 text-sm"><span>صفحه {formatNumber(Math.min(productPage, Math.ceil(visibleProducts.length / 50)))} از {formatNumber(Math.ceil(visibleProducts.length / 50))}</span><div className="flex gap-2"><Button type="button" variant="outline" disabled={productPage <= 1} onClick={() => setProductPage((page) => page - 1)}>قبلی</Button><Button type="button" variant="outline" disabled={productPage >= Math.ceil(visibleProducts.length / 50)} onClick={() => setProductPage((page) => page + 1)}>بعدی</Button></div></div> : null}</div> : <EmptyState title="محصولی برای این برند یافت نشد" description="محصولی با این عبارت یا برند در انبار پیدا نشد." />}</section> : null}
       </div>
@@ -176,8 +178,15 @@ export function WarehouseStockDetailView({ role, listPath }: WarehouseStockDetai
 }
 
 function KpiGrid({ title, kpis }: { title: string; kpis: WarehouseStockKpis }) {
-  const items = [["موجودی سریالی", kpis.realQuantity], ["رزرو شده", kpis.reservedQuantity], ["قابل فروش", kpis.availableForSale], ["خارج شده از انبار", kpis.exitedQuantity]] as const;
-  return <Card className="p-5"><h2 className="mb-4 text-lg font-bold text-[#102034]">{title}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{items.map(([label, value]) => <div key={label} className="rounded-xl border border-[#E5E7EB] bg-[#FBFCFE] p-4"><p className="text-sm text-[#64748B]">{label}</p><p className="mt-2 text-2xl font-bold text-[#102034]">{formatNumber(value)}</p></div>)}</div></Card>;
+  const items: Array<[string, ReactNode]> = [
+    ["موجودی سریالی", formatNumber(kpis.realQuantity)],
+    ["موجودی سپیدار", <SepidarSnapshotQuantity key="sepidar" snapshot={kpis} aggregate />],
+    ["مغایرت موجودی", <SepidarSnapshotDifference key="difference" snapshot={kpis} aggregate />],
+    ["رزرو شده", formatNumber(kpis.reservedQuantity)],
+    ["قابل فروش", formatNumber(kpis.availableForSale)],
+    ["خارج شده از انبار", formatNumber(kpis.exitedQuantity)],
+  ];
+  return <Card className="p-5"><h2 className="mb-4 text-lg font-bold text-[#102034]">{title}</h2><div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">{items.map(([label, value]) => <div key={label} className="rounded-xl border border-[#E5E7EB] bg-[#FBFCFE] p-4"><p className="text-sm text-[#64748B]">{label}</p><div className="mt-2 text-2xl font-bold text-[#102034] [&_.text-xs]:font-normal">{value}</div></div>)}</div></Card>;
 }
 
 function ProductSummaryCard({ product, unitsPage, isOpen, isLoadingUnits, onToggle, onPageChange }: { product: WarehouseStockProductSummary; unitsPage?: WarehouseStockProductUnitsPage; isOpen: boolean; isLoadingUnits: boolean; onToggle: () => void; onPageChange: (page: number) => void }) {

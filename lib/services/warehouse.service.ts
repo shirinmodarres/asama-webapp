@@ -39,6 +39,7 @@ import type {
   WarehouseStockUnitDetail,
   WarehouseStockUnitSummary,
   WarehouseStockBrand,
+  WarehouseSepidarSummary,
   WarehouseStockKpis,
   WarehouseStockProductSummary,
   WarehouseStockProductUnitsPage,
@@ -104,9 +105,22 @@ export async function getWarehouseStockUnitDetail(
   };
 }
 
+function mapSepidarSummary(record: Record<string, unknown>): WarehouseSepidarSummary {
+  return {
+    sepidarQuantity: record.sepidarQuantity == null ? null : toNumberValue(record.sepidarQuantity),
+    sepidarDiscrepancy: record.sepidarDiscrepancy == null ? null : toNumberValue(record.sepidarDiscrepancy),
+    sepidarSyncedProductCount: toNumberValue(record.sepidarSyncedProductCount),
+    sepidarTotalProductCount: toNumberValue(record.sepidarTotalProductCount),
+    sepidarMixedFiscalYears: record.sepidarMixedFiscalYears === true,
+    sepidarSyncedAt: toNullableString(record.sepidarSyncedAt),
+    sepidarFiscalYearRef: record.sepidarFiscalYearRef == null ? null : toNumberValue(record.sepidarFiscalYearRef),
+  };
+}
+
 function mapWarehouseStockKpis(dto: unknown): WarehouseStockKpis {
   const record = toRecord(dto);
   return {
+    ...mapSepidarSummary(record),
     realQuantity: toNumberValue(record.realQuantity),
     reservedQuantity: toNumberValue(record.reservedQuantity),
     availableForSale: toNumberValue(record.availableForSale),
@@ -114,11 +128,16 @@ function mapWarehouseStockKpis(dto: unknown): WarehouseStockKpis {
   };
 }
 
-export async function listWarehouseStockBrands(stockObjectId: string): Promise<WarehouseStockBrand[]> {
-  const data = await httpClient.get<unknown>(`/api/warehouse/stocks/${stockObjectId}/brands`);
+function includeEmptyQuery(includeEmpty: boolean) {
+  return includeEmpty ? "?includeEmpty=true" : "";
+}
+
+export async function listWarehouseStockBrands(stockObjectId: string, includeEmpty = false): Promise<WarehouseStockBrand[]> {
+  const data = await httpClient.get<unknown>(`/api/warehouse/stocks/${stockObjectId}/brands${includeEmptyQuery(includeEmpty)}`);
   return toArray(toRecord(data).brands).map((dto) => {
     const record = toRecord(dto);
     return {
+      ...mapSepidarSummary(record),
       brandObjectId: toNullableString(record.brandObjectId),
       brandName: toStringValue(record.brandName),
       productCount: toNumberValue(record.productCount),
@@ -133,9 +152,10 @@ export async function listWarehouseStockBrands(stockObjectId: string): Promise<W
 export async function listWarehouseStockBrandProducts(
   stockObjectId: string,
   brandObjectId: string,
+  includeEmpty = false,
 ): Promise<{ products: WarehouseStockProductSummary[]; kpis: WarehouseStockKpis }> {
   const data = await httpClient.get<unknown>(
-    `/api/warehouse/stocks/${stockObjectId}/brands/${encodeURIComponent(brandObjectId)}/products`,
+    `/api/warehouse/stocks/${stockObjectId}/brands/${encodeURIComponent(brandObjectId)}/products${includeEmptyQuery(includeEmpty)}`,
   );
   const record = toRecord(data);
   return {

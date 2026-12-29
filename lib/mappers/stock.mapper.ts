@@ -122,6 +122,7 @@ export function mapProductStockInventoryDto(
     sepidarQuantity: record.sepidarQuantity == null ? null : toNumberValue(record.sepidarQuantity),
     sepidarSyncedAt: toNullableString(record.sepidarSyncedAt),
     sepidarFiscalYearRef: record.sepidarFiscalYearRef == null ? null : toNumberValue(record.sepidarFiscalYearRef),
+    sepidarSource: toNullableString(record.sepidarSource),
     salesQuantity,
     salesCapacity,
     useFullRealQuantityForSales,

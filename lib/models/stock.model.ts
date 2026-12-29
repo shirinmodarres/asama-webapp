@@ -47,6 +47,8 @@ export interface ProductStockInventory {
   sepidarQuantity: number | null;
   sepidarSyncedAt: string | null;
   sepidarFiscalYearRef: number | null;
+  // Set only when the backend reads Sepidar live: live, cache, last_known or unavailable.
+  sepidarSource: string | null;
   salesQuantity: number;
   salesCapacity: number;
   useFullRealQuantityForSales: boolean;
