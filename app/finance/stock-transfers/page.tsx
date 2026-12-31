@@ -9,7 +9,7 @@ export default function FinanceStockTransfersPage() {
     <DashboardLayout role="finance" title="حواله‌های انتقال">
       <SectionHeader
         title="حواله‌های انتقال"
-        description="حواله‌های انتقال صادرشده را مشاهده کنید."
+        description="انتقال‌های در انتظار بررسی انبار و حواله‌های صادرشده را مشاهده کنید."
       />
       <StockTransferList role="finance" />
     </DashboardLayout>

@@ -88,7 +88,7 @@ export function StockTransferList({ role, refreshKey = 0 }: { role: "support" | 
     <Card className="p-4">
       <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_260px]">
         <label className="relative"><Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#6CAE75]" /><Input value={search} onChange={(event) => setSearch(event.target.value)} className="pr-10" placeholder="جستجو با شناسه، کالا، انبار یا ثبت‌کننده" /></label>
-        <Select value={status} onValueChange={(value) => { setPage(1); setStatus(value); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(role === "finance" ? statusOptions.filter((option) => ["all", "completed", "approved"].includes(option.value)) : statusOptions).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select>
+        <Select value={status} onValueChange={(value) => { setPage(1); setStatus(value); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(role === "finance" ? statusOptions.filter((option) => ["all", "approved_waiting_warehouse_scan", "completed", "approved"].includes(option.value)) : statusOptions).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select>
       </div>
     </Card>
     {error ? <Card className="border-[#EBCACA] bg-[#FFF7F7] p-5 text-sm text-[#9C3B3B]"><div className="flex flex-wrap items-center justify-between gap-3"><span>{error}</span><Button variant="outline" size="sm" onClick={() => void load()}>تلاش دوباره</Button></div></Card> : null}
@@ -107,7 +107,8 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) { ret
 function Actions({ role, transfer, busy, onAction, onCancel }: { role: "support" | "manager" | "systems_expert" | "finance"; transfer: StockTransferRequest; busy: boolean; onAction: (transfer: StockTransferRequest, action: "approve" | "reject") => void; onCancel: (transfer: StockTransferRequest) => void }) {
   if (role === "systems_expert" || role === "finance") {
     const canOpenSlip = ["completed", "approved"].includes(transfer.status) && Boolean(transfer.transferSlipId);
-    return <div className="flex flex-wrap gap-2">{canOpenSlip ? <Button asChild variant="outline" size="sm"><Link href={`/warehouse/stock-transfers/${transfer.objectId}/pdf`}><FileText />دریافت حواله انتقال</Link></Button> : <span className="text-xs text-muted-foreground">در انتظار تکمیل انبار</span>}</div>;
+    const canOpenSummary = transfer.status === "approved_waiting_warehouse_scan";
+    return <div className="flex flex-wrap gap-2">{canOpenSlip || canOpenSummary ? <Button asChild variant="outline" size="sm"><Link href={`/warehouse/stock-transfers/${transfer.objectId}/pdf${canOpenSummary ? "?summary=1" : ""}`}><FileText />{canOpenSummary ? "مشاهده اقلام انتقال" : "دریافت حواله انتقال"}</Link></Button> : <span className="text-xs text-muted-foreground">در انتظار تکمیل انبار</span>}</div>;
   }
   const base = role === "manager" ? "/manager/stock-transfers" : "/support/stock-transfers";
   const supportPending = ["pending", "pending_manager_approval"].includes(transfer.status);
